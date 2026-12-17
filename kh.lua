@@ -19,7 +19,7 @@ KQ = (getgenv and getgenv().KiciaDebug) and print or function() end
 -- in between. A copy that is still loading is waited for (up to 45 s) and only then unloaded, because unloading a
 -- half-built copy leaves whatever it builds afterwards on screen. If several copies start together the newest wins.
 -- Boot gate (from fix.txt, relaxed): the game's controller modules error when they are required before the client has
--- finished replicating them, and KH requires them while it loads. So wait until PlayerScripts.Controllers exists and
+-- finished replicating them, and LxY requires them while it loads. So wait until PlayerScripts.Controllers exists and
 -- FighterController is in it (that is the replication this really needs; game.Loaded is no longer waited for), then
 -- give the character (with a Humanoid) and the first two ScreenGuis at most 10 s before going on.
 do
@@ -59,14 +59,14 @@ do
         task.wait(0.2)
     end
 end
--- AC surface guard (ac_bypass_module.lua, wired by wire_ac_bypass.py). Runs before KH builds anything:
+-- AC surface guard (ac_bypass_module.lua, wired by wire_ac_bypass.py). Runs before LxY builds anything:
 -- clears any executor global that leaked into the game env, cleans foreign keys out of the game's shared
 -- table, peels any wrapper left in a Luraph dispatch table, sets SecureMode, then runs the anti-cheat's own
 -- canary judge against this client and logs the verdict. Set getgenv().KiciaACBypass = false to skip it.
 local KH_ACB = nil
 do
 --==========================================================================
---  KH / Kicia  -  Rivals anti-cheat surface guard  (ac_bypass_module.lua)
+--  LxY / Kicia  -  Rivals anti-cheat surface guard  (ac_bypass_module.lua)
 --
 --  Everything here is built against measurements taken from this build's
 --  running client (place 17625359962 / 117398147513099, 2026-12-13), not
@@ -521,8 +521,8 @@ end
 --------------------------------------------------------------------------
 --  6. instance exposure
 --------------------------------------------------------------------------
--- The one KH artifact that lives where the game can see it is the glass
--- folder the acrylic blur puts under Workspace.CurrentCamera. KH already
+-- The one LxY artifact that lives where the game can see it is the glass
+-- folder the acrylic blur puts under Workspace.CurrentCamera. LxY already
 -- has the switch for it: getgenv().SecureMode suppresses the blur parts.
 -- Whether the anti-cheat watches workspace descendants is UNKNOWN -
 -- DescendantAdded and ChildRemoved are in ReplicatedFirst.Root's decoded
@@ -542,12 +542,12 @@ function ACB.InstanceExposure()
             end
         end
     end
-    logf("InstanceExposure: %d KH artifact(s) in game-visible containers", #found)
+    logf("InstanceExposure: %d LxY artifact(s) in game-visible containers", #found)
     for _, e in ipairs(found) do
         logf("  %s  (%d children)", e.path, e.children)
     end
     if #found > 0 then
-        logf("  set getgenv().SecureMode = true before loading KH to suppress these")
+        logf("  set getgenv().SecureMode = true before loading LxY to suppress these")
     end
     return found
 end
@@ -12144,7 +12144,7 @@ function Starlight:SetTheme(newTheme)
 	themeEvent:Fire()
 end
 
--- exposed for the KH menu logo (its Y layer follows the accent gradient)
+-- exposed for the LxY menu logo (its Y layer follows the accent gradient)
 Starlight.BindTheme = ThemeMethods.bindTheme
 
 function Starlight:LoadAutoloadTheme()
@@ -12571,14 +12571,14 @@ return Starlight
 end
 -- The Ragebot Style as the code should see it.
 function K.RagebotStyle(picked)
-    -- Solix, Sleepy and Lilac were removed: configs that still pick them play as KH
+    -- Solix, Sleepy and Lilac were removed: configs that still pick them play as LxY
     if picked == "SOLIX" or picked == "Solix" or picked == "SLEEPY" or picked == "Lilac" then
         return "Original"
     end
     return picked
 end
 -- build marker: shows in the F9 console so you can tell which copy of the script is running
-K.Build = "2026-10-24 (52): Starlight autoload theme applied on load, Starlight open / close animation removed, colour picker loops only while open, Starlight fade no longer leaves pages see-through (templates skipped, fade values refreshed), Starlight acrylic glass removed, Setsuna UI removed, Starlight window fade back (fade over the open page only), Starlight builds each page on its first open (like the classic menu), Starlight embedded (no download / loadstring, acrylic glass off unless KiciaStarlightAcrylic),switching to Starlight reuses its downloaded model and compiled code, menu build times logged,no getfenv (Luau fast paths stay on), controllers required once, Target HUD writes only changes, Starlight performance pass (lazy tooltips, theme bindings in place, popups idle while closed), Starlight menu opens and closes instantly, Starlight controls linked to the settings, Starlight lag fixes, Starlight is the default UI, Solix and Sleepy styles removed, Auto Ragebot Style (KH, FW UE vs hackers), auto loadout logs every step, auto loadout retries 3 times, name / display name spoofer rewritten, FW Weapon Check (FW UE only), melee follows the knife rule, hide point stays under the instakill OOB, mouse keybinds, heavy attack cooldown override"
+K.Build = "2026-10-24 (52): Starlight autoload theme applied on load, Starlight open / close animation removed, colour picker loops only while open, Starlight fade no longer leaves pages see-through (templates skipped, fade values refreshed), Starlight acrylic glass removed, Setsuna UI removed, Starlight window fade back (fade over the open page only), Starlight builds each page on its first open (like the classic menu), Starlight embedded (no download / loadstring, acrylic glass off unless KiciaStarlightAcrylic),switching to Starlight reuses its downloaded model and compiled code, menu build times logged,no getfenv (Luau fast paths stay on), controllers required once, Target HUD writes only changes, Starlight performance pass (lazy tooltips, theme bindings in place, popups idle while closed), Starlight menu opens and closes instantly, Starlight controls linked to the settings, Starlight lag fixes, Starlight is the default UI, Solix and Sleepy styles removed, Auto Ragebot Style (LxY, FW UE vs hackers), auto loadout logs every step, auto loadout retries 3 times, name / display name spoofer rewritten, FW Weapon Check (FW UE only), melee follows the knife rule, hide point stays under the instakill OOB, mouse keybinds, heavy attack cooldown override"
 KQ("[Kicia Rebuild] build " .. K.Build)
 
 local Players = game:GetService("Players")
@@ -12736,7 +12736,7 @@ function K.EnemyTeamHpBelowMine()
     return theirs < ours
 end
 
---  KH's own Hacker Detector verdict (the "Hacker" player tag; K.HackerTags is set when the detector is built)
+--  LxY's own Hacker Detector verdict (the "Hacker" player tag; K.HackerTags is set when the detector is built)
 function K.IsTaggedHacker(player)
     local tags = K.HackerTags
     if tags ~= nil then
@@ -12986,7 +12986,7 @@ K.Mark("menu language")
 --  Menu language: English / 繁體中文 (Settings > General > "Language / 語言").
 --  How it works: the page builders hand every text to the menu in spec tables (Label, Title, Description,
 --  Tooltip, Placeholder, ActionText, Options / Labels ...). L.attach(menu) wraps the Add* / Grid / Dialog /
---  SetLabel / _make methods of every menu class it meets (all 7 forms: Classic, Starlight, Lite, Matcha, KH V2,
+--  SetLabel / _make methods of every menu class it meets (all 7 forms: Classic, Starlight, Lite, Matcha, LxY V2,
 --  Setsuna, Setsuna Drop), so those texts go through K.T() before the form draws them.
 --  Dropdowns keep their English VALUES; only the Labels (what is shown) are translated, so configs, keybinds
 --  and every saved value are the same in both languages. Text a form draws by itself (search box, confirm
@@ -13086,7 +13086,7 @@ do
         ["Tilt Pitch"] = "上下傾斜",
         ["gugugaga climbing..."] = "gugugaga 爬升中...",
         ["gugugaga waiting for the round..."] = "gugugaga 等待回合開始...",
-        ["gugugaga: melee only. Teleports 13,000,000 studs straight up, then keeps flying up without stopping and hits KH's target from up there with the game's own melee input, every frame; melee attack speed is forced to maximum while it is on. It takes the knife (or another melee weapon) by itself and ignores Weapon Strategy. Evade When Target Hacking works here too: while it holds fire, gugugaga does not swing and hides at y = 2,147,483,647 like k8x."] = "gugugaga:只用近戰。先垂直傳送到 1300 萬格高,再一直往上飛不停,從上面用遊戲原生的近戰輸入每幀打 KH 選的目標;開啟時近戰攻速強制最大。會自己拿刀(或其他近戰武器),不看武器策略。「對方開外掛時只閃避」在這裡也有效:停火時不揮刀,並像 k8x 一樣躲到 y = 2,147,483,647。",
+        ["gugugaga: melee only. Teleports 13,000,000 studs straight up, then keeps flying up without stopping and hits LxY's target from up there with the game's own melee input, every frame; melee attack speed is forced to maximum while it is on. It takes the knife (or another melee weapon) by itself and ignores Weapon Strategy. Evade When Target Hacking works here too: while it holds fire, gugugaga does not swing and hides at y = 2,147,483,647 like k8x."] = "gugugaga:只用近戰。先垂直傳送到 1300 萬格高,再一直往上飛不停,從上面用遊戲原生的近戰輸入每幀打 LxY 選的目標;開啟時近戰攻速強制最大。會自己拿刀(或其他近戰武器),不看武器策略。「對方開外掛時只閃避」在這裡也有效:停火時不揮刀,並像 k8x 一樣躲到 y = 2,147,483,647。",
         ["gugugaga | void: ahead on HP, holding fire"] = "gugugaga | 虛空:血量領先,停火中",
         ["Ammo"] = "彈藥",
         ["AC surface guard"] = "防作弊接觸面守衛",
@@ -13132,7 +13132,7 @@ do
         ["Team HUD"] = "隊伍資訊面板",
         ["Team / enemy HP, who is winning, every enemy with HP, weapon and status, and the ragebot target. Drag it while the menu is open."] = "顯示我方/敵方總血量、誰領先、每個敵人的血量、武器和狀態,以及暴力自瞄目前的目標。選單打開時可以拖動。",
         ["Status (Rage / Legit)"] = "狀態(暴力 / 正常)",
-        ["RAGE when KH's Hacker Detector has tagged the enemy (needs Hacker Detector or a ragebot option that runs it)"] = "被 KH 外掛偵測標記的敵人會顯示「暴力」(需要開外掛偵測,或開啟會用到它的暴力自瞄選項)",
+        ["RAGE when LxY's Hacker Detector has tagged the enemy (needs Hacker Detector or a ragebot option that runs it)"] = "被 LxY 外掛偵測標記的敵人會顯示「暴力」(需要開外掛偵測,或開啟會用到它的暴力自瞄選項)",
         ["Target"] = "目標",
         ["Name of the ragebot's current target at the bottom"] = "在底部顯示暴力自瞄目前鎖定的目標名字",
         ["Position X (%)"] = "水平位置 (%)",
@@ -13268,7 +13268,7 @@ do
         ["Auto Party"] = "自動組隊",
         ["Party Size"] = "隊伍人數",
         ["How many accounts per party. Only accounts with the same number here party together"] = "一隊幾個人。只有這裡設一樣人數的帳號才會組在一起",
-        ["Accounts running kh with this on, in the same server and with the same Party Size, party up by themselves. Every account with Auto queue on leads its own party and queues; the others are shared out among them. If none has Auto queue on, no party is made. Auto queue waits up to 20 s for a full party"] = "同一個伺服器、隊伍人數設定一樣、開著這功能的 kh 帳號會自動組隊。每個開著自動排隊的帳號各自當一隊的隊長並排隊,其他帳號平均分進這些隊伍;都沒開自動排隊就不組隊。人數沒到時,自動排隊最多等 20 秒",
+        ["Accounts running LxY with this on, in the same server and with the same Party Size, party up by themselves. Every account with Auto queue on leads its own party and queues; the others are shared out among them. If none has Auto queue on, no party is made. Auto queue waits up to 20 s for a full party"] = "同一個伺服器、隊伍人數設定一樣、開著這功能的 LxY 帳號會自動組隊。每個開著自動排隊的帳號各自當一隊的隊長並排隊,其他帳號平均分進這些隊伍;都沒開自動排隊就不組隊。人數沒到時,自動排隊最多等 20 秒",
         ["Pause On Lost Streak"] = "連勝掉了先暫停匹配",
         ["Minimum Streak"] = "幾連勝以上才暫停",
         ["Auto Recover Streak"] = "自動恢復連勝",
@@ -13539,7 +13539,7 @@ do
         ["Weapons"] = "武器",
         ["Hacker detector is not ready"] = "外掛偵測還沒準備好",
         ["Ragebot Style"] = "暴力自瞄模式",
-        ["KH: Kicia's own ragebot. UE: the Unnamed Enhancements ragebot (void spam, backstab, gun and light attack). Picking UE hides the KH settings. Auto: plays as KH until the Hacker Detector flags an enemy, then switches this dropdown to FW UE and stays there. Careful: the LY hub's own ragebot in its Careful mode (its own targeting, teleport attack, evasion and reloads). Careful Settings, Weapon Strategy and Target HUD apply to it."] = "KH:Kicia 自己的暴力自瞄。UE:Unnamed Enhancements 的暴力自瞄(虛空閃現、背刺、用槍和輕攻擊),選 UE 會隱藏 KH 的設定。自動:先用 KH 模式,等外掛偵測抓到有人開外掛,就把這裡切到 FW UE 並一直保持。謹慎:LY Hub 自己的暴力自瞄的謹慎模式(自己選目標、傳送攻擊、閃避和換彈),「謹慎設定」、「武器策略」和「目標面板」對它有效。",
+        ["LxY: LxY's own ragebot. UE: the Unnamed Enhancements ragebot (void spam, backstab, gun and light attack). Picking UE hides the LxY settings. Auto: plays as LxY until the Hacker Detector flags an enemy, then switches this dropdown to FW UE and stays there. Careful: the LY hub's own ragebot in its Careful mode (its own targeting, teleport attack, evasion and reloads). Careful Settings, Weapon Strategy and Target HUD apply to it."] = "LxY:LxY 自己的暴力自瞄。UE:Unnamed Enhancements 的暴力自瞄(虛空閃現、背刺、用槍和輕攻擊),選 UE 會隱藏 LxY 的設定。自動:先用 LxY 模式,等外掛偵測抓到有人開外掛,就把這裡切到 FW UE 並一直保持。謹慎:LY Hub 自己的暴力自瞄的謹慎模式(自己選目標、傳送攻擊、閃避和換彈),「謹慎設定」、「武器策略」和「目標面板」對它有效。",
         ["Round Start Delay"] = "回合開始延遲",
         ["At the start of a round, hide in the void for a random 1-6 s first, then start attacking. Applies to every Ragebot Style."] = "每回合開始時,先躲在虛空隨機 1~6 秒再開始攻擊。所有暴力自瞄模式都有效。",
         ["Target Order"] = "目標順序",
@@ -13601,7 +13601,7 @@ do
         ["Item Scale (%)"] = "物品縮放 (%)",
         ["Offset X (%)"] = "X 偏移 (%)",
         ["Offset Y (%)"] = "Y 偏移 (%)",
-        ["KH Settings"] = "KH 設定",
+        ["LxY Settings"] = "LxY 設定",
         ["Careful Settings"] = "謹慎模式設定",
         ["UE Settings"] = "UE 設定",
         ["Evasion"] = "閃避",
@@ -13620,7 +13620,7 @@ do
         ["SwapOrReload"] = "換武器或換彈",
         ["Translocate"] = "瞬移",
         ["ProjectileBreaker"] = "打掉投射物",
-        ["FW UE trash kh"] = "FW UE(打外掛用)",
+        ["FW UE trash LxY"] = "FW UE(打外掛用)",
         ["Hackers first"] = "外掛優先",
         ["Legit first"] = "正常玩家優先",
         ["Heavy Backstab"] = "重擊背刺",
@@ -14562,7 +14562,7 @@ do
     }
     local done = setmetatable({}, { __mode = "k" })
     local labelDone = setmetatable({}, { __mode = "k" })
-    -- the class to patch, and (for a class whose __index is a function, like every Setsuna / Lite / Matcha / KH V2 /
+    -- the class to patch, and (for a class whose __index is a function, like every Setsuna / Lite / Matcha / LxY V2 /
     -- Wheel class) the function that finds an inherited method; such a class is its own metatable
     local function classOf(o)
         local mt = getmetatable(o)
@@ -14772,7 +14772,7 @@ K.Mark("lxy presence")
         end
     end
 
-    -- Stays connected until the switch goes off, KH unloads or the server closes. true if it got connected.
+    -- Stays connected until the switch goes off, LxY unloads or the server closes. true if it got connected.
     local function session(s)
         local base = K.CloudConfig and K.CloudConfig.Base()
         local connect = s.Connector()
@@ -14865,7 +14865,7 @@ K.Mark("lxy presence")
 end)()
 K.Mark("cloud config")
 --==========================================================================
---  Cloud configs: share whole-menu settings through the KH Worker (cloud_config/worker.js).
+--  Cloud configs: share whole-menu settings through the LxY Worker (cloud_config/worker.js).
 --  A shared config is data only. It is the same JSON as "Export to Clipboard", minus the PRIVATE fields.
 --==========================================================================
 ;(function() -- own function: the main chunk is at the local register limit
@@ -15010,7 +15010,7 @@ K.Mark("cloud config")
             if not saved.Ok then return false, "Could not back up your settings, nothing was changed" end
         end
         local loaded = persistence:LoadFromJson(merged)
-        if not loaded.Ok then return false, "Could not load it. It may need a newer KH" end
+        if not loaded.Ok then return false, "Could not load it. It may need a newer LxY" end
         local after = persistence:ExportToJson()
         Cloud.LastApplied = after.Ok and after.Value or nil
         return true
@@ -15106,7 +15106,7 @@ K.Mark("cloud config")
                 local merged = current.Ok and Cloud.Clean(content, current.Value)
                 if not merged then return say("That cloud config is damaged") end
                 local saved = persistence:InstallFromJson("cloud_" .. item.id, merged)
-                if not saved.Ok then return say("Could not save it. It may need a newer KH") end
+                if not saved.Ok then return say("Could not save it. It may need a newer LxY") end
                 notify(K.TF("Saved as profile %s. Press Refresh List", "cloud_" .. item.id))
             end),
         })
@@ -15218,8 +15218,8 @@ K.Mark("cloud config")
             ["Could not read your current settings"] = "讀不到你目前的設定",
             ["That cloud config is damaged"] = "這份雲端設定已損壞",
             ["Could not back up your settings, nothing was changed"] = "無法備份你的設定,所以沒有做任何變更",
-            ["Could not load it. It may need a newer KH"] = "載入失敗,可能需要更新版的 KH",
-            ["Could not save it. It may need a newer KH"] = "儲存失敗,可能需要更新版的 KH",
+            ["Could not load it. It may need a newer LxY"] = "載入失敗,可能需要更新版的 LxY",
+            ["Could not save it. It may need a newer LxY"] = "儲存失敗,可能需要更新版的 LxY",
             ["No cloud configs found"] = "找不到雲端設定",
             ["Pick a cloud config first"] = "請先選一份雲端設定",
             ["Loaded. Your old settings are in the before_cloud profile"] = "已載入。原本的設定存在 before_cloud 設定檔",
@@ -15715,7 +15715,7 @@ end
 
 K.Mark("signal/trove")
 --==========================================================================
---  Signal / Trove (Kicia's own small versions)
+--  Signal / Trove (LxY's own small versions)
 --==========================================================================
 local Signal = {}
 Signal.__index = Signal
@@ -15764,7 +15764,7 @@ local function cleanItem(o)
     elseif t == "thread" then pcall(task.cancel, o)
     elseif type(o) == "function" then pcall(o)
     elseif type(o) == "table" then
-        --  some objects (Kicia's signal connections) error on unknown fields
+        --  some objects (LxY's signal connections) error on unknown fields
         local function member(k)
             local ok, v = pcall(function() return o[k] end)
             return ok and type(v) == "function" and v or nil
@@ -15815,7 +15815,7 @@ K.Trove = Trove
 
 K.Mark("constant pool")
 --==========================================================================
---  Kicia's constant pool (v86[...]) as recovered from usage in the dump
+--  LxY's constant pool (v86[...]) as recovered from usage in the dump
 --==========================================================================
 local C = {
     [3] = "Toggle", [9] = 20, [12] = 12, [18] = "0", [26] = 4, [34] = true, [44] = "Enabled",
@@ -15829,7 +15829,7 @@ K.C = C
 
 K.Mark("own UI/settings (lifted dump)")
 --==========================================================================
---  Kicia's own UI, settings store and Combat menu (lifted from the dump)
+--  LxY's own UI, settings store and Combat menu (lifted from the dump)
 --==========================================================================
 local v86 = {
     [2] = "ReactiveStore",
@@ -16020,7 +16020,7 @@ local v86 = {
     [199] = "Unload",
     [200] = 26,
 }
---  Environment Kicia's modules expect: the module table and the aliases its
+--  Environment LxY's modules expect: the module table and the aliases its
 --  loader set up before them (v102 = rawget, v103 = rawset, v107 = pcall).
 local tbl17 = { cache = {} }
 local v102, v103, v107 = rawget, rawset, pcall
@@ -16047,7 +16047,7 @@ end
 local fireServer = clonefn(Instance.new("RemoteEvent").FireServer)
 local fireServer2 = clonefn(Instance.new("UnreliableRemoteEvent").FireServer)
 local v104 = clonefn(K.fn("sethiddenproperty"))
--- KH's setfflag. Potassium only reaches the engine with the bare flag name (no DFInt / FInt / FFlag / ... prefix,
+-- LxY's setfflag. Potassium only reaches the engine with the bare flag name (no DFInt / FInt / FFlag / ... prefix,
 -- measured 2026-12-12), other executors take the prefixed one: every write goes out under both names.
 local v108 = (function()
 local rawSetFFlag = clonefn(K.fn("setfflag"))
@@ -16083,7 +16083,7 @@ if InstanceHandle == nil then InstanceHandle = { new = function(x) return x end 
 
 
 --  The modules the decompiler lost (their bodies are `fn35(...) end` in
---  the dump), rebuilt from how the rest of Kicia's code calls them.
+--  the dump), rebuilt from how the rest of LxY's code calls them.
 
 --  k: Trove
 tbl17.k = function() return { new = function(name) return Trove.new(name) end } end
@@ -16332,7 +16332,7 @@ end
 --  back to Linear movement without them.
 tbl17.ca = function() return nil end
 
---  hH: weather emitter specs and lightning / thunder constants. Kicia's own
+--  hH: weather emitter specs and lightning / thunder constants. LxY's own
 --  values are not in the dump; these fit every field the weather module reads
 --  and use particle textures that ship with Roblox.
 do
@@ -16380,7 +16380,7 @@ do
 end
 
 --  iQ: the Visuals > Player ESP page. Its builder is lost; rebuilt with the
---  same menu calls Kicia's other pages use, over Kicia's own Esp settings.
+--  same menu calls LxY's other pages use, over LxY's own Esp settings.
 tbl17.iQ = function()
     return function(_, _, grid)
         local enable = tbl17.h6()
@@ -16408,7 +16408,7 @@ tbl17.iQ = function()
         local function side(title, key, where)
             local s = grid:AddSection({ Title = title, Side = where })
             local function Q(...) return P(key, ...) end
-            --  Kicia's ESP draws a side only when Main AND this side are enabled
+            --  LxY's ESP draws a side only when Main AND this side are enabled
             enable(s, "Enable " .. title .. " ESP", { "Always", "Toggle", "Hold" }, P(key), true)
             local function color(label, path, transparency)
                 local t = s:AddToggle({ Label = label, Config = Q(path, "Enabled") })
@@ -16492,7 +16492,7 @@ tbl17.iQH = function()
         local function T(...) return { "TeamHud", ... } end
         local tmOn = tm:AddToggle({ Label = "Team HUD", Tooltip = "Team / enemy HP, who is winning, every enemy with HP, weapon and status, and the ragebot target. Drag it while the menu is open.", Config = T("Enabled") })
         tm:AddColor({ Row = tmOn.Row, Config = T("Color") })
-        tm:AddToggle({ Label = "Status (Rage / Legit)", Tooltip = "RAGE when KH's Hacker Detector has tagged the enemy (needs Hacker Detector or a ragebot option that runs it)", Config = T("ShowStatus") })
+        tm:AddToggle({ Label = "Status (Rage / Legit)", Tooltip = "RAGE when LxY's Hacker Detector has tagged the enemy (needs Hacker Detector or a ragebot option that runs it)", Config = T("ShowStatus") })
         tm:AddToggle({ Label = "Target", Tooltip = "Name of the ragebot's current target at the bottom", Config = T("ShowTarget") })
         tm:AddSlider({ Label = "Scale (%)", Min = 50, Max = 200, Config = T("Scale") })
         tm:AddSlider({ Label = "Position X (%)", Min = 0, Max = 100, Config = T("PosX") })
@@ -16509,7 +16509,7 @@ tbl17.iQH = function()
     end
 end
 
---  eZ: KH skin sharing. Takes the place of Kicia's online user service. The dumped cosmetics bridge already
+--  eZ: LxY skin sharing. Takes the place of LxY's online user service. The dumped cosmetics bridge already
 --  packs my skins, unpacks other players' and draws them; this only carries the packets, through the room server
 --  in cloud_config/worker.js (same address as the cloud configs). Off until "Share Skins" or "Show Active
 --  Cosmetics" is switched on. The server gets two hashes (server id, server id + user id), never a name.
@@ -16863,8 +16863,8 @@ tbl17.eZ = function()
         for english, chinese in {
             ["Share Skins"] = "分享我的皮膚",
             ["Show Active Cosmetics"] = "顯示其他玩家的皮膚",
-            ["Send your skins to other KH users in this server."] = "把你的皮膚傳給同一個伺服器裡的其他 KH 玩家。",
-            ["See the skins of other KH users who share theirs."] = "看到有分享皮膚的其他 KH 玩家。",
+            ["Send your skins to other LxY users in this server."] = "把你的皮膚傳給同一個伺服器裡的其他 LxY 玩家。",
+            ["See the skins of other LxY users who share theirs."] = "看到有分享皮膚的其他 LxY 玩家。",
             ["Skin sharing connected"] = "皮膚分享已連線",
             ["Your executor has no WebSocket"] = "你的注入器不支援 WebSocket",
             ["Cloud server is not set up yet"] = "雲端伺服器還沒設定好",
@@ -17980,7 +17980,7 @@ K.ClassicGlass = (function()
     end
     return G
 end)()
---  Kicia's own modules, lifted from the dump (extract.py). Do not edit by hand.
+--  LxY's own modules, lifted from the dump (extract.py). Do not edit by hand.
 do -- a
 local function fn35()
 return {
@@ -35375,7 +35375,7 @@ end,
 end
 arg:AddDropdown({
 Label = "UI Style",
-Options = { "Starlight", "Lite", "Matcha", "KH V2", "Wheel", "Setsuna", "Setsuna Drop", "Classic", "Material 3" },
+Options = { "Starlight", "Lite", "Matcha", "LxY V2", "Wheel", "Setsuna", "Setsuna Drop", "Classic", "Material 3" },
 Default = K.UIMode(),
 Tooltip = "Classic (default) is the script's own menu. Material 3 is the same menu in Material Design 3 colours and shapes. Starlight is built into the script; if it fails, the classic menu is shown for that session.",
 OnChanged = function(mode)
@@ -35519,7 +35519,7 @@ local v123 = v122:Grid({ Columns = 2 })
 fn38(arg, arg3, v123)
 if K.CloudConfig then
 local ok, err = pcall(K.CloudConfig.Build, arg, v123, function(text) v116.get():Notify(text) end)
-if not ok then warn("[KH cloud] " .. tostring(err)) end
+if not ok then warn("[LxY cloud] " .. tostring(err)) end
 end
 local v124 = fn39(arg, arg4, arg3, arg2, arg5)
 fn40(v121:AddSection({ Title = "Startup", Side = "left" }), arg, arg7)
@@ -58004,7 +58004,7 @@ if fighterState ~= arg._fighterState then
 return
 end
 if skins.Usable(arg3.Skin) then
--- Harion-style direct rebuild of the viewmodel in your hands; Kicia's own reload is the fallback.
+-- Harion-style direct rebuild of the viewmodel in your hands; LxY's own reload is the fallback.
 local applied, why = skins.ApplyLive(arg2, arg3.Skin)
 if not applied then
 -- "no item" just means the gun is not in this match yet: it gets the skin when it is created.
@@ -60023,7 +60023,7 @@ end
 
 fn36(v115.NoneCosmetic)
 
--- (skin sharing) cosmetics added to the game's catalog after this table was built (KH's custom skins)
+-- (skin sharing) cosmetics added to the game's catalog after this table was built (LxY's custom skins)
 local scannedAt = -10
 local function lookup(map, key)
 if map[key] == nil and os.clock() - scannedAt >= 5 then
@@ -77995,7 +77995,7 @@ local v117 = v102(matchmakingQueues, v116)
 if v117 ~= nil then
 local terminalsReleaseTime = v102(v117, "TerminalsReleaseTime")
 
-if terminalsReleaseTime and terminalsReleaseTime <= v115 then
+if terminalsReleaseTime and (terminalsReleaseTime <= v115 or terminalsReleaseTime == math.huge) then
 table.insert(tbl18, v116)
 end
 end
@@ -78021,7 +78021,7 @@ return ht.c
 end
 end
 do -- hU
-local function fn35()local I= tbl17 .hT(); tbl17 .aE();return function(l)local W=l:AddSection({Title="Auto Queue",Side="left"});W:AddToggle({Label="Enabled",Config={"AutoQueue","Enabled"}});W:AddDropdown({Label="Queue",Options=I,Config={"AutoQueue","Queue"}});W:AddToggle({Label="Pause On Lost Streak",Tooltip="Stops auto queue while a lost win streak can still be recovered, but keeps playing if Weapon Keys are short",Config={"AutoQueue","PauseOnLostStreak"}});W:AddSlider({Label="Minimum Streak",Min=1,Max=200,Step=1,Config={"AutoQueue","MinStreak"}});W:AddToggle({Label="Auto Recover Streak",Tooltip="Needs Pause On Lost Streak; auto queue may stay off. Spends Weapon Keys to recover, and keeps playing if keys are short or over your limit. Never buys keys",Config={"AutoQueue","AutoRecover"}});W:AddSlider({Label="Max Key Cost",Min=5,Max=1000,Step=5,Config={"AutoQueue","MaxRecoverCost"}});local P=l:AddSection({Title="Auto Party",Side="left"});P:AddToggle({Label="Enabled",Tooltip="Accounts running kh with this on, in the same server and with the same Party Size, party up by themselves. Every account with Auto queue on leads its own party and queues; the others are shared out among them. If none has Auto queue on, no party is made. Auto queue waits up to 20 s for a full party",Config={"AutoParty","Enabled"}});P:AddSlider({Label="Party Size",Tooltip="How many accounts per party. Only accounts with the same number here party together",Min=2,Max=5,Step=1,Config={"AutoParty","Size"}});end;end
+local function fn35()local I= tbl17 .hT(); tbl17 .aE();return function(l)local W=l:AddSection({Title="Auto Queue",Side="left"});W:AddToggle({Label="Enabled",Config={"AutoQueue","Enabled"}});W:AddDropdown({Label="Queue",Options=I,Config={"AutoQueue","Queue"}});W:AddToggle({Label="Pause On Lost Streak",Tooltip="Stops auto queue while a lost win streak can still be recovered, but keeps playing if Weapon Keys are short",Config={"AutoQueue","PauseOnLostStreak"}});W:AddSlider({Label="Minimum Streak",Min=1,Max=200,Step=1,Config={"AutoQueue","MinStreak"}});W:AddToggle({Label="Auto Recover Streak",Tooltip="Needs Pause On Lost Streak; auto queue may stay off. Spends Weapon Keys to recover, and keeps playing if keys are short or over your limit. Never buys keys",Config={"AutoQueue","AutoRecover"}});W:AddSlider({Label="Max Key Cost",Min=5,Max=1000,Step=5,Config={"AutoQueue","MaxRecoverCost"}});local P=l:AddSection({Title="Auto Party",Side="left"});P:AddToggle({Label="Enabled",Tooltip="Accounts running LxY with this on, in the same server and with the same Party Size, party up by themselves. Every account with Auto queue on leads its own party and queues; the others are shared out among them. If none has Auto queue on, no party is made. Auto queue waits up to 20 s for a full party",Config={"AutoParty","Enabled"}});P:AddSlider({Label="Party Size",Tooltip="How many accounts per party. Only accounts with the same number here party together",Min=2,Max=5,Step=1,Config={"AutoParty","Size"}});end;end
 
 tbl17.hU = function()
 local hu = tbl17.cache.hU
@@ -78264,7 +78264,7 @@ local function fn35()
     end
 
     --------------------------------------------------------------- draggable panels
-    -- The panels are built once and then only shown / hidden. They can be dragged while the KH menu is open
+    -- The panels are built once and then only shown / hidden. They can be dragged while the LxY menu is open
     -- (K.MakeHudDraggable); the drop position is saved in Config.RivalsHelper as a percent of the screen.
     local function savedPos(keyX, keyY)
         local px, py = tonumber(get(keyX)), tonumber(get(keyY))
@@ -79374,7 +79374,7 @@ return ie.c
 end
 end
 do -- ih
-local function fn35() tbl17 .aE();local cfgd= tbl17 .bG();local I= tbl17 .h6();local function l(W)I(W,"Enable Ragebot",{"Always","Toggle","Hold"},{"Ragebot"},true);local style=W:AddDropdown({Label="Ragebot Style",Tooltip="gugugaga: melee only. Teleports 13,000,000 studs straight up, then keeps flying up without stopping and hits KH's target from up there with the game's own melee input, every frame; melee attack speed is forced to maximum while it is on. It takes the knife (or another melee weapon) by itself and ignores Weapon Strategy. Evade When Target Hacking works here too: while it holds fire, gugugaga does not swing and hides at y = 2,147,483,647 like k8x. Mantis: stands still in cover on one spot and kills other ragebots in the moment they have to hold still to land their own shot. Never teleports onto its target. KH: Kicia's own ragebot. UE: the Unnamed Enhancements ragebot (void spam, backstab, gun and light attack). Picking UE hides the KH settings. Auto: plays as KH until the Hacker Detector flags an enemy, then switches this dropdown to FW UE and stays there. Careful: the LY hub's own ragebot in its Careful mode (its own targeting, teleport attack, evasion and reloads). Careful Settings, Weapon Strategy and Target HUD apply to it.",Options={"Original","UE","k8x","Careful","FWUE","Mantis","gugugaga"},Labels={Original="KH",UE="UE",k8x="k8x",Careful="Careful",FWUE="FW UE trash kh",Mantis="Mantis",gugugaga="gugugaga"},Config={"Ragebot","KnifeMode"}});W:AddToggle({Label="Round Start Delay",Tooltip="At the start of a round, hide in the void for a random 1-6 s first, then start attacking. Applies to every Ragebot Style.",Config={"Ragebot","StartDelay"}});W:AddDropdown({Label="Target Order",Tooltip="Hackers first: shoot players the Hacker Detector flagged before everyone else. Legit first: shoot unflagged players first; flagged hackers only once no legit target is left. Off: normal priority.",Options={"Off","HackersFirst","LegitFirst"},Labels={HackersFirst="Hackers first",LegitFirst="Legit first"},Config={"Ragebot","TargetOrder"}});W:AddToggle({Label="Evade When Target Hacking",Tooltip="Hold fire completely while a flagged enemy hacker is alive AND your team's total HP (you included) is above the enemy team's total HP: no target is picked (only evasion runs), so the round can run out on HP. Attacks again once your team drops to their total or the hacker is gone.",Config={"Ragebot","EvadeWhenHacking"}});W:AddButton({Label="Clear Hacker Tags",OnClick=function()local d=K.HackerDetector;local ok,n=pcall(function()return d and d:ClearTags() or nil;end);local text=(not ok or n==nil) and "Hacker detector is not ready" or string.format("Cleared %d hacker tag(s)",n);pcall(function()tbl17.aB().get():Notify(text);end);end});return style;end;local function kf(W)W:AddToggle({Label="Detect Knife",Config={"Ragebot","DetectKnife"}});W:AddSlider({Label="Stability",Min=0,Max=1.5,Step=0.001,Config={"Ragebot","Stability"}});W:AddSlider({Label="Shoot Frames",Min=1,Max=5,Config={"Ragebot","ShootFrames"}});W:AddToggle({Label="Custom Attack Height",Tooltip="Off: the fixed stand height (0.7 below the head hitbox of the target). On: the Attack Height below is used.",Config={"Ragebot","CustomAttackHeight"}});W:AddSlider({Label="Attack Height",Tooltip="How far above (+) or below (-) the head hitbox of the target you stand. A shield pointing down is 3.15 lower.",Min=-30,Max=30,Step=0.05,Config={"Ragebot","AttackHeight"}});end;local function cf(W)W:AddToggle({Label="Evade Between Shots",Tooltip="Slow weapons (shotgun, sniper, knife): evade in the gaps instead of standing on the target",Config={"Ragebot","Careful","EvadeBetweenShots"}});W:AddToggle({Label="Attack After Enemy",Tooltip="Only attack an enemy right after it fired or swung, or while its weapon cools down or reloads: go to it, shoot as much as fits and go back to the void just before its weapon can fire again. Weapons with a cooldown under the attack prep (rifles, SMGs, pistols) are only answered on the last shot of the magazine.",Config={"Ragebot","Careful","RetaliateOnly"}});W:AddToggle({Label="Idle Attack",Tooltip="An enemy that has not fired for the Idle Time is attacked normally. When it fires, Attack After Enemy / Hit And Run take over again.",Config={"Ragebot","Careful","IdleAttack"}});W:AddToggle({Label="Custom Attack Height",Tooltip="Off: the fixed stand height (0.7 below the head hitbox of the target). On: the Attack Height below is used.",Config={"Ragebot","CustomAttackHeight"}});W:AddSlider({Label="Attack Height",Tooltip="How far above (+) or below (-) the head hitbox of the target you stand. A shield pointing down is 3.15 lower.",Min=-30,Max=30,Step=0.05,Config={"Ragebot","AttackHeight"}});end;local function uf(W)W:AddToggle({Label="Never Void",Tooltip="Never hide in the void (UE style): no hide phase, and none while reloading, swapping, without a target or between knife stabs. You stay where you are.",Config={"Ragebot","UE","NoVoid"}});W:AddToggle({Label="Backstab Cooldown 0.8",Tooltip="On: the time between two backstabs is HeavyAttackCooldown x 0.8. Off: UE's own x 0.75.",Config={"Ragebot","UE","KnifeCooldown08"}});W:AddToggle({Label="Void Spam",Tooltip="Hide in the void between attack bursts (UE void spam). Used by the gun and the light attack, not by the backstab.",Config={"Ragebot","UE","VoidSpam"}});W:AddSlider({Label="Void Spam Attack",Tooltip="the amount of time attacking before hiding again (UE adds 0.1 s on top)",Min=0.01,Max=1,Step=0.01,Suffix="s",Config={"Ragebot","UE","AttackTime"}});W:AddSlider({Label="Void Spam Hide",Tooltip="how long it stays in void for",Min=0.01,Max=1,Step=0.01,Suffix="s",Config={"Ragebot","UE","HideTime"}});W:AddSlider({Label="Shoot Attempts",Tooltip="how many times it will try to fire your weapon (UE: ragebot_shoot_attempts)",Min=1,Max=2,Step=1,Config={"Ragebot","UE","ShootAttempts"}});W:AddDropdown({Label="Knife Attack",Tooltip="Heavy Backstab = UE attack mode knife. Light Attack = UE attack mode melee (fast light attacks with the knife).",Options={"Heavy","Light"},Labels={Heavy="Heavy Backstab",Light="Light Attack"},Config={"Ragebot","UE","KnifeAttack"}});end;local function I(W)local N={"Primary","Secondary","Melee"};for P,P in N,nil,nil do W:AddToggle({Label=string.format("%s Enabled",tostring(P)),Config={"Ragebot","Weapons","Enabled",P}});end;W:AddOrderedList({Label="Weapon Priority",Items=N,Default=N,Config={"Ragebot","Weapons","Priority"}});W:AddDropdown({Label="On Empty",Options={"Reload","Swap","SwapOrReload"},Labels={SwapOrReload="Swap or Reload"},Config={"Ragebot","Weapons","OnEmpty"}});end;local function W(N,P)local a=N:AddGroup({Source=P,Option="ProjectileBreaker"});a:AddRangeSlider({Label="Forward Depth",Min=0,Max=10,Step=0.1,Config={"Ragebot","Evasion","ProjectileBreaker","DepthForward"}});a:AddSlider({Label="Forward Frequency",Min=0,Max=20,Step=0.1,Config={"Ragebot","Evasion","ProjectileBreaker","DepthForwardFrequency"}});a:AddRangeSlider({Label="Upward Depth",Min=0,Max=10,Step=0.1,Config={"Ragebot","Evasion","ProjectileBreaker","DepthUp"}});a:AddSlider({Label="Upward Frequency",Min=0,Max=20,Step=0.1,Config={"Ragebot","Evasion","ProjectileBreaker","DepthUpFrequency"}});a:AddSlider({Label="Reposition Interval (s)",Min=0.05,Max=2,Step=0.01,Config={"Ragebot","Evasion","ProjectileBreaker","RepositionInterval"}});a:AddToggle({Label="Fallback Character Origin",Config={"Ragebot","Evasion","ProjectileBreaker","FallbackAnchorFromCharacter"}});a:AddSlider({Label="Fallback Radius",Min=5,Max=100000000,Config={"Ragebot","Evasion","ProjectileBreaker","FallbackBaseRadius"}});a:AddSlider({Label="Fallback Random Factor",Min=0,Max=1,Step=0.1,Config={"Ragebot","Evasion","ProjectileBreaker","FallbackRadiusRandomFactor"}});end;local function N(P)local a=P:AddDropdown({Label="Evasion Mode",Options={"Off","Random","Translocate","ProjectileBreaker"},Labels={ProjectileBreaker="Projectile Breaker"},Config={"Ragebot","Evasion","Mode"}});local e=P:AddGroup({Source=a,Option="Random"});e:AddToggle({Label="Character Origin",Config={"Ragebot","Evasion","Random","AnchorFromCharacter"}});e:AddSlider({Label="Base Radius",Min=5,Max=100000000,Config={"Ragebot","Evasion","Random","BaseRadius"}});e:AddSlider({Label="Random Factor",Min=0,Max=1,Step=0.1,Config={"Ragebot","Evasion","Random","RadiusRandomFactor"}});P:AddGroup({Source=a,Option="Translocate"}):AddSlider({Label="Offset",Min=-5,Max=5,Step=0.1,Config={"Ragebot","Evasion","Translocate","Offset"}});W(P,a);end;local function H(P)P:AddToggle({Label="Target HUD",Config={"Ragebot","TargetHud","Enabled"}});P:AddToggle({Label="Always Show",Tooltip="Keep the card up: without a ragebot target it shows the nearest enemy.",Config={"Ragebot","TargetHud","AlwaysShow"}});P:AddSlider({Label="Scale (%)",Min=50,Max=200,Config={"Ragebot","TargetHud","Scale"}});P:AddSlider({Label="Item Scale (%)",Min=50,Max=200,Config={"Ragebot","TargetHud","ItemScale"}});P:AddSlider({Label="Offset X (%)",Min=0,Max=100,Config={"Ragebot","TargetHud","PosX"}});P:AddSlider({Label="Offset Y (%)",Min=0,Max=100,Config={"Ragebot","TargetHud","PosY"}});end;return function(W)local style=l(W:AddSection({Title="Activation",Side="left"}));local khSection=W:AddSection({Title="KH Settings",Side="left"});kf(khSection);local carefulSection=W:AddSection({Title="Careful Settings",Side="left"});cf(carefulSection);local ueSection=W:AddSection({Title="UE Settings",Side="left"});uf(ueSection);local weaponSection=W:AddSection({Title="Weapon Strategy",Side="left"});I(weaponSection);local evasionSection=W:AddSection({Title="Evasion",Side="right"});N(evasionSection);local hudSection=W:AddSection({Title="Target HUD",Side="right"});H(hudSection);local fwSection=W:AddSection({Title="FW UE Settings",Side="left"});fwSection:AddToggle({Label="FW Weapon Check",Tooltip="Hide only while the weapon window is open. Slow weapons: the shot / swing cooldown must have at least 0.6 s left. Fast weapons (cooldown up to 0.3 s): the magazine must be nearly empty. Nobody may be reloading, and an enemy starting to reload sends you back to the void. No time limit on the wait.",Config={"Ragebot","FWWeaponCheck"}});local function applyStyle()local picked=style.Value;local isUE=picked=="UE";local isK8x=picked=="k8x";local isCareful=picked=="Careful";local isEmpty=picked=="FWUE";local isMantis=picked=="Mantis";local isGugugaga=picked=="gugugaga";khSection:SetVisible(not isUE and not isK8x and not isCareful and not isEmpty and not isMantis and not isGugugaga);evasionSection:SetVisible(not isUE and not isK8x and not isCareful and not isEmpty and not isMantis and not isGugugaga);ueSection:SetVisible(isUE);carefulSection:SetVisible(isCareful);weaponSection:SetVisible(not isEmpty and not isK8x and not isMantis);hudSection:SetVisible(not isEmpty and not isMantis and not isGugugaga);fwSection:SetVisible(picked=="FWUE");end;applyStyle();pcall(function()style.ValueChanged:Connect(applyStyle);end);end;end
+local function fn35() tbl17 .aE();local cfgd= tbl17 .bG();local I= tbl17 .h6();local function l(W)I(W,"Enable Ragebot",{"Always","Toggle","Hold"},{"Ragebot"},true);local style=W:AddDropdown({Label="Ragebot Style",Tooltip="gugugaga: melee only. Teleports 13,000,000 studs straight up, then keeps flying up without stopping and hits LxY's target from up there with the game's own melee input, every frame; melee attack speed is forced to maximum while it is on. It takes the knife (or another melee weapon) by itself and ignores Weapon Strategy. Evade When Target Hacking works here too: while it holds fire, gugugaga does not swing and hides at y = 2,147,483,647 like k8x. Mantis: stands still in cover on one spot and kills other ragebots in the moment they have to hold still to land their own shot. Never teleports onto its target. LxY: LxY's own ragebot. UE: the Unnamed Enhancements ragebot (void spam, backstab, gun and light attack). Picking UE hides the LxY settings. Auto: plays as LxY until the Hacker Detector flags an enemy, then switches this dropdown to FW UE and stays there. Careful: the LY hub's own ragebot in its Careful mode (its own targeting, teleport attack, evasion and reloads). Careful Settings, Weapon Strategy and Target HUD apply to it.",Options={"Original","UE","k8x","Careful","FWUE","Mantis","gugugaga"},Labels={Original="LxY",UE="UE",k8x="k8x",Careful="Careful",FWUE="FW UE trash LxY",Mantis="Mantis",gugugaga="gugugaga"},Config={"Ragebot","KnifeMode"}});W:AddToggle({Label="Round Start Delay",Tooltip="At the start of a round, hide in the void for a random 1-6 s first, then start attacking. Applies to every Ragebot Style.",Config={"Ragebot","StartDelay"}});W:AddDropdown({Label="Target Order",Tooltip="Hackers first: shoot players the Hacker Detector flagged before everyone else. Legit first: shoot unflagged players first; flagged hackers only once no legit target is left. Off: normal priority.",Options={"Off","HackersFirst","LegitFirst"},Labels={HackersFirst="Hackers first",LegitFirst="Legit first"},Config={"Ragebot","TargetOrder"}});W:AddToggle({Label="Evade When Target Hacking",Tooltip="Hold fire completely while a flagged enemy hacker is alive AND your team's total HP (you included) is above the enemy team's total HP: no target is picked (only evasion runs), so the round can run out on HP. Attacks again once your team drops to their total or the hacker is gone.",Config={"Ragebot","EvadeWhenHacking"}});W:AddButton({Label="Clear Hacker Tags",OnClick=function()local d=K.HackerDetector;local ok,n=pcall(function()return d and d:ClearTags() or nil;end);local text=(not ok or n==nil) and "Hacker detector is not ready" or string.format("Cleared %d hacker tag(s)",n);pcall(function()tbl17.aB().get():Notify(text);end);end});return style;end;local function kf(W)W:AddToggle({Label="Detect Knife",Config={"Ragebot","DetectKnife"}});W:AddSlider({Label="Stability",Min=0,Max=1.5,Step=0.001,Config={"Ragebot","Stability"}});W:AddSlider({Label="Shoot Frames",Min=1,Max=5,Config={"Ragebot","ShootFrames"}});W:AddToggle({Label="Custom Attack Height",Tooltip="Off: the fixed stand height (0.7 below the head hitbox of the target). On: the Attack Height below is used.",Config={"Ragebot","CustomAttackHeight"}});W:AddSlider({Label="Attack Height",Tooltip="How far above (+) or below (-) the head hitbox of the target you stand. A shield pointing down is 3.15 lower.",Min=-30,Max=30,Step=0.05,Config={"Ragebot","AttackHeight"}});end;local function cf(W)W:AddToggle({Label="Evade Between Shots",Tooltip="Slow weapons (shotgun, sniper, knife): evade in the gaps instead of standing on the target",Config={"Ragebot","Careful","EvadeBetweenShots"}});W:AddToggle({Label="Attack After Enemy",Tooltip="Only attack an enemy right after it fired or swung, or while its weapon cools down or reloads: go to it, shoot as much as fits and go back to the void just before its weapon can fire again. Weapons with a cooldown under the attack prep (rifles, SMGs, pistols) are only answered on the last shot of the magazine.",Config={"Ragebot","Careful","RetaliateOnly"}});W:AddToggle({Label="Idle Attack",Tooltip="An enemy that has not fired for the Idle Time is attacked normally. When it fires, Attack After Enemy / Hit And Run take over again.",Config={"Ragebot","Careful","IdleAttack"}});W:AddToggle({Label="Custom Attack Height",Tooltip="Off: the fixed stand height (0.7 below the head hitbox of the target). On: the Attack Height below is used.",Config={"Ragebot","CustomAttackHeight"}});W:AddSlider({Label="Attack Height",Tooltip="How far above (+) or below (-) the head hitbox of the target you stand. A shield pointing down is 3.15 lower.",Min=-30,Max=30,Step=0.05,Config={"Ragebot","AttackHeight"}});end;local function uf(W)W:AddToggle({Label="Never Void",Tooltip="Never hide in the void (UE style): no hide phase, and none while reloading, swapping, without a target or between knife stabs. You stay where you are.",Config={"Ragebot","UE","NoVoid"}});W:AddToggle({Label="Backstab Cooldown 0.8",Tooltip="On: the time between two backstabs is HeavyAttackCooldown x 0.8. Off: UE's own x 0.75.",Config={"Ragebot","UE","KnifeCooldown08"}});W:AddToggle({Label="Void Spam",Tooltip="Hide in the void between attack bursts (UE void spam). Used by the gun and the light attack, not by the backstab.",Config={"Ragebot","UE","VoidSpam"}});W:AddSlider({Label="Void Spam Attack",Tooltip="the amount of time attacking before hiding again (UE adds 0.1 s on top)",Min=0.01,Max=1,Step=0.01,Suffix="s",Config={"Ragebot","UE","AttackTime"}});W:AddSlider({Label="Void Spam Hide",Tooltip="how long it stays in void for",Min=0.01,Max=1,Step=0.01,Suffix="s",Config={"Ragebot","UE","HideTime"}});W:AddSlider({Label="Shoot Attempts",Tooltip="how many times it will try to fire your weapon (UE: ragebot_shoot_attempts)",Min=1,Max=2,Step=1,Config={"Ragebot","UE","ShootAttempts"}});W:AddDropdown({Label="Knife Attack",Tooltip="Heavy Backstab = UE attack mode knife. Light Attack = UE attack mode melee (fast light attacks with the knife).",Options={"Heavy","Light"},Labels={Heavy="Heavy Backstab",Light="Light Attack"},Config={"Ragebot","UE","KnifeAttack"}});end;local function I(W)local N={"Primary","Secondary","Melee"};for P,P in N,nil,nil do W:AddToggle({Label=string.format("%s Enabled",tostring(P)),Config={"Ragebot","Weapons","Enabled",P}});end;W:AddOrderedList({Label="Weapon Priority",Items=N,Default=N,Config={"Ragebot","Weapons","Priority"}});W:AddDropdown({Label="On Empty",Options={"Reload","Swap","SwapOrReload"},Labels={SwapOrReload="Swap or Reload"},Config={"Ragebot","Weapons","OnEmpty"}});end;local function W(N,P)local a=N:AddGroup({Source=P,Option="ProjectileBreaker"});a:AddRangeSlider({Label="Forward Depth",Min=0,Max=10,Step=0.1,Config={"Ragebot","Evasion","ProjectileBreaker","DepthForward"}});a:AddSlider({Label="Forward Frequency",Min=0,Max=20,Step=0.1,Config={"Ragebot","Evasion","ProjectileBreaker","DepthForwardFrequency"}});a:AddRangeSlider({Label="Upward Depth",Min=0,Max=10,Step=0.1,Config={"Ragebot","Evasion","ProjectileBreaker","DepthUp"}});a:AddSlider({Label="Upward Frequency",Min=0,Max=20,Step=0.1,Config={"Ragebot","Evasion","ProjectileBreaker","DepthUpFrequency"}});a:AddSlider({Label="Reposition Interval (s)",Min=0.05,Max=2,Step=0.01,Config={"Ragebot","Evasion","ProjectileBreaker","RepositionInterval"}});a:AddToggle({Label="Fallback Character Origin",Config={"Ragebot","Evasion","ProjectileBreaker","FallbackAnchorFromCharacter"}});a:AddSlider({Label="Fallback Radius",Min=5,Max=100000000,Config={"Ragebot","Evasion","ProjectileBreaker","FallbackBaseRadius"}});a:AddSlider({Label="Fallback Random Factor",Min=0,Max=1,Step=0.1,Config={"Ragebot","Evasion","ProjectileBreaker","FallbackRadiusRandomFactor"}});end;local function N(P)local a=P:AddDropdown({Label="Evasion Mode",Options={"Off","Random","Translocate","ProjectileBreaker"},Labels={ProjectileBreaker="Projectile Breaker"},Config={"Ragebot","Evasion","Mode"}});local e=P:AddGroup({Source=a,Option="Random"});e:AddToggle({Label="Character Origin",Config={"Ragebot","Evasion","Random","AnchorFromCharacter"}});e:AddSlider({Label="Base Radius",Min=5,Max=100000000,Config={"Ragebot","Evasion","Random","BaseRadius"}});e:AddSlider({Label="Random Factor",Min=0,Max=1,Step=0.1,Config={"Ragebot","Evasion","Random","RadiusRandomFactor"}});P:AddGroup({Source=a,Option="Translocate"}):AddSlider({Label="Offset",Min=-5,Max=5,Step=0.1,Config={"Ragebot","Evasion","Translocate","Offset"}});W(P,a);end;local function H(P)P:AddToggle({Label="Target HUD",Config={"Ragebot","TargetHud","Enabled"}});P:AddToggle({Label="Always Show",Tooltip="Keep the card up: without a ragebot target it shows the nearest enemy.",Config={"Ragebot","TargetHud","AlwaysShow"}});P:AddSlider({Label="Scale (%)",Min=50,Max=200,Config={"Ragebot","TargetHud","Scale"}});P:AddSlider({Label="Item Scale (%)",Min=50,Max=200,Config={"Ragebot","TargetHud","ItemScale"}});P:AddSlider({Label="Offset X (%)",Min=0,Max=100,Config={"Ragebot","TargetHud","PosX"}});P:AddSlider({Label="Offset Y (%)",Min=0,Max=100,Config={"Ragebot","TargetHud","PosY"}});end;return function(W)local style=l(W:AddSection({Title="Activation",Side="left"}));local khSection=W:AddSection({Title="LxY Settings",Side="left"});kf(khSection);local carefulSection=W:AddSection({Title="Careful Settings",Side="left"});cf(carefulSection);local ueSection=W:AddSection({Title="UE Settings",Side="left"});uf(ueSection);local weaponSection=W:AddSection({Title="Weapon Strategy",Side="left"});I(weaponSection);local evasionSection=W:AddSection({Title="Evasion",Side="right"});N(evasionSection);local hudSection=W:AddSection({Title="Target HUD",Side="right"});H(hudSection);local fwSection=W:AddSection({Title="FW UE Settings",Side="left"});fwSection:AddToggle({Label="FW Weapon Check",Tooltip="Hide only while the weapon window is open. Slow weapons: the shot / swing cooldown must have at least 0.6 s left. Fast weapons (cooldown up to 0.3 s): the magazine must be nearly empty. Nobody may be reloading, and an enemy starting to reload sends you back to the void. No time limit on the wait.",Config={"Ragebot","FWWeaponCheck"}});local function applyStyle()local picked=style.Value;local isUE=picked=="UE";local isK8x=picked=="k8x";local isCareful=picked=="Careful";local isEmpty=picked=="FWUE";local isMantis=picked=="Mantis";local isGugugaga=picked=="gugugaga";khSection:SetVisible(not isUE and not isK8x and not isCareful and not isEmpty and not isMantis and not isGugugaga);evasionSection:SetVisible(not isUE and not isK8x and not isCareful and not isEmpty and not isMantis and not isGugugaga);ueSection:SetVisible(isUE);carefulSection:SetVisible(isCareful);weaponSection:SetVisible(not isEmpty and not isK8x and not isMantis);hudSection:SetVisible(not isEmpty and not isMantis and not isGugugaga);fwSection:SetVisible(picked=="FWUE");end;applyStyle();pcall(function()style.ValueChanged:Connect(applyStyle);end);end;end
 
 tbl17.ih = function()
 local ih = tbl17.cache.ih
@@ -79402,7 +79402,7 @@ return ii.c
 end
 end
 do -- ij
-local function fn35()local I,W,N,P= tbl17 .aU(), tbl17 .gR(), tbl17 .aW(), tbl17 .aY(); tbl17 .aE(); tbl17 .hN();local a,e,c,E,p,T,t,x,S= tbl17 .h0(), tbl17 .h7(), tbl17 .h8(), tbl17 .h9(), tbl17 .ia(), tbl17 .ib(), tbl17 .ic(), tbl17 .id(),{Combat="rbxassetid://99199363807265",CameraAim="rbxassetid://83752373575368",SilentAim="rbxassetid://109514269737059",FireAssist="rbxassetid://81854854241463",WeaponHandling="rbxassetid://128279962545721",HitFeedback="rbxassetid://140427675871522",Ragebot="rbxassetid://125012650497883"};return function(J,B)local X=B:AddTab({Label="Combat",Icon=S.Combat,Description="Aim assistance, fire control, weapon handling, feedback, and ragebot."});local H=X:AddTab({Label="Aimbot",Icon=S.CameraAim,Description="Camera-based aim assistance and target locking."});local k,D=H:Grid({Columns=2}),table.clone(I.BuildSpec);D.PinHint="Hold a weapon, then click the pin next to a setting to give that weapon its own value.";a(J.StoreProfiles,e(k,D));D,k=X:AddTab({Label="Silent Aim",Icon=S.SilentAim,Description="Redirect projectiles toward targets without moving the camera."}):Grid({Columns=2}),table.clone(N.BuildSpec);k.PinHint="Hold a weapon, then click the pin next to a setting to give that weapon its own value.";a(J.StoreProfiles,E(D,k));k=X:AddTab({Label="Ragebot",Icon=S.Ragebot,Description="Aggressive targeting, weapon priority, and evasive movement."}):Grid({Columns=2});do local okRage,errRage=pcall(function() tbl17 .ih()(k);end);if not okRage then KQ("[Kicia Rebuild] Ragebot tab failed to build: "..tostring(errRage));end;end;D,k=X:AddTab({Label="Fire Assist",Icon=S.FireAssist,Description="Automatic firing and fast camera flicks."}):Grid({Columns=2}),table.clone(P.BuildSpec);k.PinHint="Hold a weapon, then click the pin next to a setting to give that weapon its own value.";a(J.StoreProfiles,p(D,k)); tbl17 .ii()(D,function()H:Open();end);x((X:AddTab({Label="Weapon Handling",Icon=S.WeaponHandling,Description="Aim, firing, cooldown, melee, and grenade behavior."}):Grid({Columns=2})));D,k=X:AddTab({Label="Hit Feedback",Icon=S.HitFeedback,Description="Sound, visual, flash, and notification feedback."}):Grid({Columns=2}),c(B,J.SfxSoundStorage);t(J,D,k);T(J,D,k);if K.LxY and K.LxY.Build then local ok,err=pcall(K.LxY.Build,X);if not ok then warn("[KH LxY] "..tostring(err));end;end;end;end
+local function fn35()local I,W,N,P= tbl17 .aU(), tbl17 .gR(), tbl17 .aW(), tbl17 .aY(); tbl17 .aE(); tbl17 .hN();local a,e,c,E,p,T,t,x,S= tbl17 .h0(), tbl17 .h7(), tbl17 .h8(), tbl17 .h9(), tbl17 .ia(), tbl17 .ib(), tbl17 .ic(), tbl17 .id(),{Combat="rbxassetid://99199363807265",CameraAim="rbxassetid://83752373575368",SilentAim="rbxassetid://109514269737059",FireAssist="rbxassetid://81854854241463",WeaponHandling="rbxassetid://128279962545721",HitFeedback="rbxassetid://140427675871522",Ragebot="rbxassetid://125012650497883"};return function(J,B)local X=B:AddTab({Label="Combat",Icon=S.Combat,Description="Aim assistance, fire control, weapon handling, feedback, and ragebot."});local H=X:AddTab({Label="Aimbot",Icon=S.CameraAim,Description="Camera-based aim assistance and target locking."});local k,D=H:Grid({Columns=2}),table.clone(I.BuildSpec);D.PinHint="Hold a weapon, then click the pin next to a setting to give that weapon its own value.";a(J.StoreProfiles,e(k,D));D,k=X:AddTab({Label="Silent Aim",Icon=S.SilentAim,Description="Redirect projectiles toward targets without moving the camera."}):Grid({Columns=2}),table.clone(N.BuildSpec);k.PinHint="Hold a weapon, then click the pin next to a setting to give that weapon its own value.";a(J.StoreProfiles,E(D,k));k=X:AddTab({Label="Ragebot",Icon=S.Ragebot,Description="Aggressive targeting, weapon priority, and evasive movement."}):Grid({Columns=2});do local okRage,errRage=pcall(function() tbl17 .ih()(k);end);if not okRage then KQ("[Kicia Rebuild] Ragebot tab failed to build: "..tostring(errRage));end;end;D,k=X:AddTab({Label="Fire Assist",Icon=S.FireAssist,Description="Automatic firing and fast camera flicks."}):Grid({Columns=2}),table.clone(P.BuildSpec);k.PinHint="Hold a weapon, then click the pin next to a setting to give that weapon its own value.";a(J.StoreProfiles,p(D,k)); tbl17 .ii()(D,function()H:Open();end);x((X:AddTab({Label="Weapon Handling",Icon=S.WeaponHandling,Description="Aim, firing, cooldown, melee, and grenade behavior."}):Grid({Columns=2})));D,k=X:AddTab({Label="Hit Feedback",Icon=S.HitFeedback,Description="Sound, visual, flash, and notification feedback."}):Grid({Columns=2}),c(B,J.SfxSoundStorage);t(J,D,k);T(J,D,k);if K.LxY and K.LxY.Build then local ok,err=pcall(K.LxY.Build,X);if not ok then warn("[LxY] "..tostring(err));end;end;end;end
 
 tbl17.ij = function()
 local ij = tbl17.cache.ij
@@ -80119,7 +80119,7 @@ return il.c
 end
 end
 do -- im
-local function fn35() tbl17 .aL(); tbl17 .aE(); tbl17 .hN();local I,W= tbl17 .e1(), tbl17 .dY();return function(l,N,P)local a,e,c=N:AddSection({Title="Cosmetic Runtime",Side="left"}),N:AddSection({Title="Unlock All",Side="left"}),N:AddSection({Title="Community",Side="right"});local E,p,T=a:AddToggle({Label="Enable Cosmetic Changes",OnChanged=function(t)l.CosmeticsConfig:SetRuntimeEnabled(t);P();end}),a:AddLabel({Label="Cosmetic features are paused until cosmetic changes are enabled.",TextColor=Color3.fromRGB(255,190,90)}),a:AddToggle({Label="Use Custom Loadout",Tooltip="Applies the choices from the Skins, Wraps, Charms, and Finishers catalogs.",OnChanged=function(t)l.Cosmetics:SetSkinChangerEnabled(t);P();end});a:AddButton({Label="Reroll Random Cosmetics",OnClick=function()l.Cosmetics:RerollAll();end});local a,t,x=e:AddToggle({Label="Unlock All Cosmetics",OnChanged=function(S)l.Cosmetics:SetUnlockerEnabled(S);end}),e:AddMultiDropdown({Label="Cosmetic Types to Unlock",Options=W.All,Search=true,OnChanged=function(W)l.CosmeticsConfig:SetUnlockedTypes(W);end}),e:AddMultiDropdown({Label="Cosmetic Rarities to Unlock",Options=I,Search=true,Default={Legendary=true,Mythical=true,Unobtainable=true},OnChanged=function(I)l.CosmeticsConfig:SetUnlockedRarities(I);end});c:AddToggle({Label="Share Skins",Tooltip="Send your skins to other KH users in this server.",Config={"UserServer","ShareSkins"}});c:AddToggle({Label="Show Active Cosmetics",Tooltip="See the skins of other KH users who share theirs.",Config={"UserServer","ShowActive"}});local function I(W)E:Set(W.RuntimeEnabled,true);T:Set(W.SkinChangerEnabled,true);a:Set(W.UnlockerEnabled,true);p:SetVisible(not W.RuntimeEnabled);t:Set(W.Types,true);x:Set(W.Rarities,true);P();end;E:OnChanged(function(W)p:SetVisible(not W);end);E:Connect(l.CosmeticsConfig.StateConfigLoaded,I);N=l.CosmeticsConfig:GetStateConfigState();I(N);l.CosmeticsConfig:SetUnlockedTypes(N.Types);l.CosmeticsConfig:SetUnlockedRarities(N.Rarities);end;end
+local function fn35() tbl17 .aL(); tbl17 .aE(); tbl17 .hN();local I,W= tbl17 .e1(), tbl17 .dY();return function(l,N,P)local a,e,c=N:AddSection({Title="Cosmetic Runtime",Side="left"}),N:AddSection({Title="Unlock All",Side="left"}),N:AddSection({Title="Community",Side="right"});local E,p,T=a:AddToggle({Label="Enable Cosmetic Changes",OnChanged=function(t)l.CosmeticsConfig:SetRuntimeEnabled(t);P();end}),a:AddLabel({Label="Cosmetic features are paused until cosmetic changes are enabled.",TextColor=Color3.fromRGB(255,190,90)}),a:AddToggle({Label="Use Custom Loadout",Tooltip="Applies the choices from the Skins, Wraps, Charms, and Finishers catalogs.",OnChanged=function(t)l.Cosmetics:SetSkinChangerEnabled(t);P();end});a:AddButton({Label="Reroll Random Cosmetics",OnClick=function()l.Cosmetics:RerollAll();end});local a,t,x=e:AddToggle({Label="Unlock All Cosmetics",OnChanged=function(S)l.Cosmetics:SetUnlockerEnabled(S);end}),e:AddMultiDropdown({Label="Cosmetic Types to Unlock",Options=W.All,Search=true,OnChanged=function(W)l.CosmeticsConfig:SetUnlockedTypes(W);end}),e:AddMultiDropdown({Label="Cosmetic Rarities to Unlock",Options=I,Search=true,Default={Legendary=true,Mythical=true,Unobtainable=true},OnChanged=function(I)l.CosmeticsConfig:SetUnlockedRarities(I);end});c:AddToggle({Label="Share Skins",Tooltip="Send your skins to other LxY users in this server.",Config={"UserServer","ShareSkins"}});c:AddToggle({Label="Show Active Cosmetics",Tooltip="See the skins of other LxY users who share theirs.",Config={"UserServer","ShowActive"}});local function I(W)E:Set(W.RuntimeEnabled,true);T:Set(W.SkinChangerEnabled,true);a:Set(W.UnlockerEnabled,true);p:SetVisible(not W.RuntimeEnabled);t:Set(W.Types,true);x:Set(W.Rarities,true);P();end;E:OnChanged(function(W)p:SetVisible(not W);end);E:Connect(l.CosmeticsConfig.StateConfigLoaded,I);N=l.CosmeticsConfig:GetStateConfigState();I(N);l.CosmeticsConfig:SetUnlockedTypes(N.Types);l.CosmeticsConfig:SetUnlockedRarities(N.Rarities);end;end
 
 tbl17.im = function()
 local im = tbl17.cache.im
@@ -80865,7 +80865,7 @@ if mode=="Lite" and K.SetsunaUI~=nil then MenuClass=K.SetsunaUI.Lite end
 if mode=="Setsuna" and K.SetsunaUI~=nil then MenuClass=K.SetsunaUI.Menu end
 if mode=="Setsuna Drop" and K.SetsunaUI~=nil then MenuClass=K.SetsunaUI.Drop end
 if mode=="Matcha" and K.SetsunaUI~=nil and K.SetsunaUI.Matcha~=nil then MenuClass=K.SetsunaUI.Matcha end
-if mode=="KH V2" and K.SetsunaUI~=nil and K.SetsunaUI.V2~=nil then MenuClass=K.SetsunaUI.V2 end
+if mode=="LxY V2" and K.SetsunaUI~=nil and K.SetsunaUI.V2~=nil then MenuClass=K.SetsunaUI.V2 end
 if mode=="Wheel" and K.SetsunaUI~=nil and K.SetsunaUI.Wheel~=nil then MenuClass=K.SetsunaUI.Wheel end
 local t=MenuClass.new({Icon=(K.LoadLogo and K.LoadLogo() or K.LithiumLogo),Title="LxYHook",Directory=K.AccountDir,Config=l.ReactiveStoreAdapter,ColorAnimation=l.ColorAnimation,Persistence=I,State=l.GeneralState,StateData=l.GeneralStateData,OnUnload=function()e:Destroy();end})
 if K.L10N then K.L10N.attach(t) end
@@ -80895,7 +80895,7 @@ end
 if not ok then error(err,0);end
 end
 current:SetVisible(visible,true)
--- The LY logo is written to disk and loaded with getcustomasset. When that fails the menu silently shows the stock KH
+-- The LY logo is written to disk and loaded with getcustomasset. When that fails the menu silently shows the stock LxY
 -- icon; retry in the background and rebuild the menu once the logo is available (once per session, ~1 minute).
 if K.LithiumLogo==nil and not K.LogoRetrying then
 K.LogoRetrying=true
@@ -83063,7 +83063,7 @@ local config = tbl17.bG()
 local random = Random.new()
 local M = {}
 
--- UE ragebot style is picked with Ragebot.KnifeMode == "UE" (the dropdown is labelled "Ragebot Style": KH / UE / Careful)
+-- UE ragebot style is picked with Ragebot.KnifeMode == "UE" (the dropdown is labelled "Ragebot Style": LxY / UE / Careful)
 function M.IsUE()
 local style = K.RagebotStyle(config.Data.Ragebot.KnifeMode)
 return style == "UE"
@@ -83107,7 +83107,7 @@ local v = random:NextUnitVector()
 -- uniform over the sphere, so half of UE's voids land at y = -distance: below the world, where the
 -- server kills you for falling out of it. Short voids survive that; the ~0.9 s one that follows a
 -- stab does not (readyAt = tick() + HeavyAttackCooldown * 0.75), which is why death came right
--- after a kill. Every KH-mode far position is deliberately ABOVE the map (y = +100000 at
+-- after a kill. Every LxY-mode far position is deliberately ABOVE the map (y = +100000 at
 -- kh.lua:51192, y = +5000..10000 at 62650 and 62809), so mirror a downward pick upward: same
 -- direction spread, same exact distance, never below the world.
 return CFrame.new(Vector3.new(v.X, math.abs(v.Y), v.Z) * distance)
@@ -83481,7 +83481,7 @@ arg._partGlue:SetRepRoot(ourPart, workspace.Terrain)
 end
 
 index2.PlanUE = function(arg, dt, target, gun, ourPart, localFighterState)
--- UE never drags a hitbox: release whatever KH's glue left on this target
+-- UE never drags a hitbox: release whatever LxY's glue left on this target
 arg._partGlue:Free(ourPart)
 if ueS.Phase(target.AliveState.HitboxHead) then
 arg:UEVoidState(ourPart)
@@ -83746,7 +83746,7 @@ local enc3 = ueEncode.encode(CFrame.new(rnd() * 0.1, rnd() * 0.1, rnd() * 0.1))
 local animation = nil
 local inner = item.Inner
 
--- UE walks through HeavyAttack1..n; if that cannot be worked out use Kicia's own sender (animation 1)
+-- UE walks through HeavyAttack1..n; if that cannot be worked out use LxY's own sender (animation 1)
 -- UE advances _heavy_attack_num unconditionally, before it knows whether the enum resolves
 -- (proto 4303 pc140-142). Keeping the write inside the nil check froze the counter the moment kh
 -- fell back to its own sender, so every later stab reused animation 1 for the rest of the session.
@@ -84717,7 +84717,7 @@ y = y - 0.5
 end
 end
 -- how far the point can wander sideways (the caller picks a random spot in that disc every frame):
--- the largest radius for which the spots an attacker lands on around any point of the disc (KH's stand,
+-- the largest radius for which the spots an attacker lands on around any point of the disc (LxY's stand,
 -- 1.05 above the root, and UE's gun stand, 4.75 above it, plus 5 studs for UE's knife sphere) are all
 -- still inside the killing zone, checked in 8 directions with the game's own check
 local radius = 0
@@ -85038,9 +85038,9 @@ local v117 = nil
 -- handler pick order (pc150 -> pc139 -> pc126 -> pc83 -> pc122) puts that flag ahead of plain melee and
 -- ahead of every gun. kh picks by slot priority instead, and the default order is Primary, Secondary,
 -- Melee, so with any loaded gun in the loadout the knife was never selected and the UE backstab never
--- ran at all. Ragebot.KnifeMode == "UE" with KnifeAttack ~= "Light" is kh's spelling of
+-- ran at all. Ragebot.KnifeMode == "UE" with KnifeAttack ~= "Light" is LxY's spelling of
 -- ragebot_mode == 'knife', so honour it the same way. The Weapons.Enabled["Melee"] gate below still
--- applies, since that one is kh's own menu switch and the user can see it.
+-- applies, since that one is LxY's own menu switch and the user can see it.
 local ragebotData = v115.Data.Ragebot
 local ueData = ragebotData.UE
 local ueKnifeMode = tbl17.ueS().IsUE() and (ueData == nil or ueData.KnifeAttack ~= "Light")
@@ -85160,7 +85160,7 @@ end
 K.Mark("target hud")
 --==========================================================================
 --  Target HUD: the target card from Unnamed Enhancements (4 item slots, name,
---  stat chips, health bar) on Kicia's theme colours. It shows the Ragebot's
+--  stat chips, health bar) on LxY's theme colours. It shows the Ragebot's
 --  current target; jO feeds it from Update and hides it again in _Reset.
 --==========================================================================
 do -- TH
@@ -85641,7 +85641,7 @@ do -- LYC
 local function fn35()
 -- Careful ragebot style (Ragebot.KnifeMode == "Careful"): the LY hub's own ragebot, its whole block taken
 -- from LY.lua as is, run in LY's Careful mode (LY's Standard values with Careful's on top). It runs on its
--- own Heartbeat while the ragebot key is on and Careful is picked; KH's planner stands aside then (jO
+-- own Heartbeat while the ragebot key is on and Careful is picked; LxY's planner stands aside then (jO
 -- Update). kh glue is limited to what is above and below LY's block: the names it used from LY's main
 -- chunk, switching it on / off, and the four Careful Settings read from the config.
 local config = tbl17.bG()
@@ -85992,7 +85992,7 @@ local function rageIsHacker(player)
 end
 
 -- Evade When Target Hacking (now: hold fire when ahead on HP): nobody is a target while the enemy team's
--- total health is below our team's total (only evasion runs, as in KH style); see K.EnemyTeamHpBelowMine
+-- total health is below our team's total (only evasion runs, as in LxY style); see K.EnemyTeamHpBelowMine
 local function rageSkipHacker(player, character)
 	-- whole-team hold: true for EVERY player while a flagged enemy hacker is alive in our arena and our
 	-- team's total HP is above theirs. Computed at most every 0.05 s (called once per candidate).
@@ -88554,7 +88554,7 @@ local function rageHeartbeatStep(dt)
 		rageGlueReleaseAll()
 		return
 	end
-	-- Round Start Delay (Careful style): the KH planner's Update arms tbl17.ragebotStartDelayUntil (a random
+	-- Round Start Delay (Careful style): the LxY planner's Update arms tbl17.ragebotStartDelayUntil (a random
 	-- 1-6 s from the moment the round starts), the same for every style; hide until then
 	if config.Data.Ragebot.StartDelay == true and os.clock() < (tbl17.ragebotStartDelayUntil or 0) then
 		local char = LocalPlayer.Character
@@ -88757,7 +88757,7 @@ rage.setRenderRestore(false)
 
 -- Careful Settings (config Ragebot.Careful): the options LY's Careful mode sets, adjustable in the menu
 local function syncSettings()
--- the two hacker switches live on Ragebot itself (shared with KH style), not under Careful
+-- the two hacker switches live on Ragebot itself (shared with LxY style), not under Careful
 rage.EvadeWhenHacking = config.Data.Ragebot.EvadeWhenHacking == true
 rage.PrioritizeHackers = config.Data.Ragebot.TargetOrder == "HackersFirst"
 rage.PrioritizeLegit = config.Data.Ragebot.TargetOrder == "LegitFirst"
@@ -88783,7 +88783,7 @@ end
 if type(saved.IdleTime) == "number" then
 rage.IdleTime = saved.IdleTime
 end
--- Weapon Strategy (the same menu section KH uses): kh's Melee slot is LY's Knife and Melee slots
+-- Weapon Strategy (the same menu section LxY uses): LxY's Melee slot is LY's Knife and Melee slots
 local weapons = config.Data.Ragebot.Weapons
 if type(weapons) == "table" then
 local enabled = type(weapons.Enabled) == "table" and weapons.Enabled or {}
@@ -88807,7 +88807,7 @@ end
 end
 
 -- Underground (Movement.Underground, toggle + keybind) and the ragebot are mutually exclusive: while
--- underground is on, every ragebot style is held off (KH/UE/FWUE via Update, Careful via its Heartbeat).
+-- underground is on, every ragebot style is held off (LxY/UE/FWUE via Update, Careful via its Heartbeat).
 function K.UndergroundActive()
 local ok, result = pcall(function()
 local movement = tbl17.bG().Data.Movement
@@ -88893,12 +88893,12 @@ end
 return lyc.c
 end
 end
-do -- MT (Mantis ragebot style: its own module on its own Heartbeat, shares nothing with KH / UE / k8x / Careful / FW UE / Xiaoyu)
+do -- MT (Mantis ragebot style: its own module on its own Heartbeat, shares nothing with LxY / UE / k8x / Careful / FW UE / Xiaoyu)
 -- Mantis ragebot style ("螳螂"). Built to beat OTHER ragebots, not legit players.
--- Nothing here is shared with KH / UE / k8x / Careful / FW UE / Xiaoyu.
+-- Nothing here is shared with LxY / UE / k8x / Careful / FW UE / Xiaoyu.
 --
 -- v1 of this style tried to ambush from cover: one spot, held for ever, forged origin reaching 40 studs.
--- It was put in a 1v1 against the KH style on 2026-12-06 and lost 0 - 2 while doing 0 damage in 78 shots
+-- It was put in a 1v1 against the LxY style on 2026-12-06 and lost 0 - 2 while doing 0 damage in 78 shots
 -- (opponent never left 150 HP). The two things that killed it, both then measured directly:
 --
 --   * The server checks the forged origin against where it has US. Our own position 8 studs from the
@@ -88941,7 +88941,7 @@ do -- MT (Mantis ragebot style: its own module on its own Heartbeat, shares noth
 --
 -- It also never spams. The server answers a run of rejected shots with reduced damage (a batch came back
 -- at 8.8 / 7.7 instead of 15 / 12) and heavy teleport abuse with silent nullification of the whole
--- account. KH sends a packet every frame; Mantis sends one per cooldown, only when it passes every rule
+-- account. LxY sends a packet every frame; Mantis sends one per cooldown, only when it passes every rule
 -- above, and stops firing by itself if nothing is landing.
 --
 -- ctx = {
@@ -88953,7 +88953,7 @@ do -- MT (Mantis ragebot style: its own module on its own Heartbeat, shares noth
 --   fighterOf(p)  -> the game's fighter object of player p
 --   t(text)       -> menu language (K.T)
 --   targetOrder() -> "Off" | "HackersFirst" | "LegitFirst" (the menu's Target Order)
---   isHacker(p)   -> true when KH's Hacker Detector flagged player p
+--   isHacker(p)   -> true when LxY's Hacker Detector flagged player p
 --   holdFire()    -> true while "Evade When Target Hacking" says do not attack
 --   refs()        -> FighterController, ClientFighterCharacterJoints, CameraController,
 --                    UpdateCameraRotationRemote (for the camera hook)
@@ -89013,7 +89013,7 @@ local function mantisBuild(ctx)
 	}
 
 
-	-- ---- root desync (same mechanism as KH and Xiaoyu) -----------------------------------------
+	-- ---- root desync (same mechanism as LxY and Xiaoyu) -----------------------------------------
 	-- The strike / void CFrame is written to our root every Heartbeat under identity 8 (that write is what the
 	-- physics sender replicates), and the real client CFrame is put back first thing in the next render
 	-- step, so our own character, camera and movement never leave where the player really is.
@@ -89065,14 +89065,14 @@ local function mantisBuild(ctx)
 	-- default up vector) and comes out NaN. That is not theoretical here: k8x sits UNDER our feet, so
 	-- every shot at it is straight down - the orientation went NaN, encodeSingle's NaN guard turned the
 	-- view angles into a plain 0, and we told the server we were looking level while firing downwards.
-	-- A target GLUED INSIDE US leaves no direction to work with, and KH does exactly that - it parks in
+	-- A target GLUED INSIDE US leaves no direction to work with, and LxY does exactly that - it parks in
 	-- our head. `to - from` is then the zero vector, lookSafe fell through to the identity CFrame, and we
 	-- sent the server pitch/yaw 0,0: "looking dead level" while the target was inside our skull. A gun
 	-- crit IS the headshot and the packet carries those angles, so it never registered. Same family of
 	-- bug as k8x straight-down, just the other degenerate branch - and it gets the same treatment: we
 	-- never compute an angle from zero distance, we push the viewpoint back to a real separation first,
 	-- along a direction that always exists (away from him horizontally, else his own facing).
-	-- THE PLANE TO WORK IN IS HIS, NOT THE WORLD'S. k8x parks HORIZONTALLY, KH stands upright, and that
+	-- THE PLANE TO WORK IN IS HIS, NOT THE WORLD'S. k8x parks HORIZONTALLY, LxY stands upright, and that
 	-- difference is why copying the k8x treatment does not carry over: a world-horizontal offset around a
 	-- body that is itself lying flat runs ALONG that body - straight down the torso - instead of giving
 	-- the head a clear line to be shot from. So every offset is built in the plane perpendicular to HIS
@@ -89173,7 +89173,7 @@ local function mantisBuild(ctx)
 		View.pitch, View.yaw = p, y
 		local code = p .. y
 		-- UpdateCameraRotation is an UnreliableRemoteEvent, so ONE send is not a delivery. The same
-		-- value therefore goes out again every VIEW_RESEND for as long as it is held - KH re-sends its
+		-- value therefore goes out again every VIEW_RESEND for as long as it is held - LxY re-sends its
 		-- own backstab view every 0.03 s for exactly this reason. Sending it once, in the same frame as
 		-- the attack packet, made every stab a race between two remotes, one of which may be dropped.
 		local sendNow = os.clock()
@@ -89219,7 +89219,7 @@ local function mantisBuild(ctx)
 		return ready
 	end
 	-- THE VIEW MUST DESCRIBE THE SAME SHOT AS THE PACKET. It is given the chosen origin, not our own eye:
-	-- the two used to be computed independently and said different things. With KH glued ~1 stud away the
+	-- the two used to be computed independently and said different things. With LxY glued ~1 stud away the
 	-- origin was "3 studs above his crown, pointing straight down" while the camera, built from our eye
 	-- and pushed sideways because he was closer than the old MIN_SEP, was looking nearly horizontally.
 	-- Measured 2026-12-06: every landed shot was exactly 50, the Sniper's BODY damage, never the 150
@@ -89401,7 +89401,7 @@ local function mantisBuild(ctx)
 	end
 
 	-- ---- where to strike from ------------------------------------------------------------------
-	-- MEASURED 2026-12-06, after v1 of this module lost 0-2 to the KH style and did 0 damage in 78 shots:
+	-- MEASURED 2026-12-06, after v1 of this module lost 0-2 to the LxY style and did 0 damage in 78 shots:
 	--   control, our own position 8 studs from the victim, origin 3 studs from his head (shift 5):  75 dmg (5/5 headshots)
 	--   our own position held at y = 2^31, same forged origin (shift 2.1e9):                          0
 	--   our own position 121 studs away, same forged origin (shift 118):                              0
@@ -89483,11 +89483,11 @@ local function mantisBuild(ctx)
 		local axisA, axisB, axisUp = bodyAxes(root, stand - hp)
 		-- MEASURED 2026-12-06, and it reverses v14: straight down onto the crown does NOT crit. k8x, shot
 		-- from a HORIZONTAL origin (its crown was under a floor so the ring was used), gave 150 seven
-		-- times out of seven; KH, shot straight down from above once that became the first choice, gave
+		-- times out of seven; LxY, shot straight down from above once that became the first choice, gave
 		-- exactly 50 - the Sniper's body damage - six times out of six. The ray appears to carry on
 		-- through the head into the torso (the Sniper pierces 9), and the body is what registers. So the
 		-- ring in his own body plane comes first again and the crown is a last resort.
-		-- V4'S LINE, RESTORED, AND IT IS THE FIRST THING TRIED. v4b beat KH 150-0 with the Sniper, and
+		-- V4'S LINE, RESTORED, AND IT IS THE FIRST THING TRIED. v4b beat LxY 150-0 with the Sniper, and
 		-- this six-line formula is what it used: the origin sits ORIGIN_DIST studs from the head ALONG
 		-- THE LINE TOWARDS OUR STAND - a full 3D direction, not a ring - clamped so it never drops below
 		-- the victim's root + ORIGIN_FLOOR. The property that matters is that the origin lands ON the
@@ -89495,7 +89495,7 @@ local function mantisBuild(ctx)
 		-- gets one coherent shot: camera from our position, origin on that line, head at the end of it.
 		-- Every version from v7 on replaced this with a ring at head height / in his body plane, which
 		-- broke exactly that - the origin went off to the SIDE of a line we were not looking along. That
-		-- is when KH stopped taking headshots: measured, 8+ packets at a glued KH gave 50, 100 or
+		-- is when LxY stopped taking headshots: measured, 8+ packets at a glued LxY gave 50, 100 or
 		-- nothing, never 150, with both horizontal and vertical offsets.
 		-- The ring below is kept for the case it was actually built for and measured on: a target we
 		-- cannot see from where we stand (k8x parked inside the floor, 7/7 crits once routed around it).
@@ -89863,7 +89863,7 @@ local function mantisBuild(ctx)
 	-- The only way to win that race is to never move: hold ONE position for the whole round, so the hold
 	-- is permanently satisfied, and fire on the frame somebody comes inside our weapon's distance. And they
 	-- DO come: a ragebot has to bring its own server position to its victim, and every one of them picks a
-	-- spot a few studs from our root (KH glues itself inside our head). So the thing that kills us is the
+	-- spot a few studs from our root (LxY glues itself inside our head). So the thing that kills us is the
 	-- thing that walks into a shot that is already loaded.
 	--
 	-- This is also where the Sniper matters: 150 crit (one packet), no damage dropoff whatsoever, and as a
@@ -90397,7 +90397,7 @@ local function mantisBuild(ctx)
 end
 
 -- ---- menu language -----------------------------------------------------------------------------
--- Every new KH feature has to read in 繁體中文 too, so these are the strings this module asks ctx.t()
+-- Every new LxY feature has to read in 繁體中文 too, so these are the strings this module asks ctx.t()
 -- for; they are in the builds' K.T table.
 --   Mantis 螳螂 / Target 目標 / Shots 發 / Kills 擊殺 / Strikes 出手
 --   void 虛空 / commit 貼上去 / strike 出手 / aiming 對準中 / gap 冷卻閃避 / panic 被打到,撤
@@ -90508,7 +90508,7 @@ if not okMT then
 KQ("[Kicia Rebuild] Mantis style failed to load: " .. tostring(mantisErr))
 end
 
--- Target HUD for the Careful style: the card takes kh's fighter state, so LY's current target (a
+-- Target HUD for the Careful style: the card takes LxY's fighter state, so LY's current target (a
 -- player) is looked up in the duelers here.
 local function carefulTargetHud(arg)
 local cached = arg._enabled and lyRage ~= nil and lyRage.Enabled and lyRage._targetCache or nil
@@ -90535,10 +90535,10 @@ local function isUE()
 return ueS.IsUE()
 end
 
--- Opt-in experiment, OFF by default: fire KH style's guns through the UE gun path (PlanUE: stand 3 studs above
--- the target and send the encoded real origin) instead of KH's own path (_hitscanStrategy:Plan: the target's
+-- Opt-in experiment, OFF by default: fire LxY style's guns through the UE gun path (PlanUE: stand 3 studs above
+-- the target and send the encoded real origin) instead of LxY's own path (_hitscanStrategy:Plan: the target's
 -- head hitbox and our rep root are glued to a far point above the map and a fixed dummy payload is sent).
--- The knife and everything else stay KH. Set getgenv().KiciaKHGunUE = true before running the script to try it.
+-- The knife and everything else stay LxY. Set getgenv().KiciaKHGunUE = true before running the script to try it.
 local function khGunUE()
 local ok, value = pcall(function() return getgenv().KiciaKHGunUE end)
 return ok and value == true
@@ -90625,7 +90625,7 @@ arg:_ClearReloadTransport()
 end
 end
 
--- Kicia's own desync tuning (huge assembly history, skip size 0) belongs to the KH style. UE never touches
+-- LxY's own desync tuning (huge assembly history, skip size 0) belongs to the LxY style. UE never touches
 -- these flags (its only flag is S2PhysicsSenderRate = 120, proto 201), so the UE style leaves them at the
 -- values used while the ragebot is off.
 index2._ApplyHistoryFlags = function(arg, enabled)
@@ -90734,7 +90734,7 @@ end
 if target ~= nil then
 local ok, name, dist, headGap = pcall(function()
 local alive = target.AliveState
--- distance between the target's head hitbox and its own root: ~0 normally, huge while KH's glue has the
+-- distance between the target's head hitbox and its own root: ~0 normally, huge while LxY's glue has the
 -- hitbox parked at its far point (so it shows whether the glue is actually active when shots go out)
 local gap = alive.HitboxHead ~= nil and (alive.HitboxHead.Position - alive.RootPart.Position).Magnitude or -1
 return target.FighterState.Player.Name, (alive.RootPart.Position - clientCFrame.Position).Magnitude, gap
@@ -90770,7 +90770,7 @@ table.concat(parts, " "), rageDbg.shots, rageDbg.lastName, rageDbg.lastDist, ton
 tostring(K.RepRootProperty), tostring(v115.Data.Ragebot.Evasion.Mode)))
 if rageDbg.shots > 0 or rageDbg.hits > 0 or rageDbg.gameHits > 0 then
 -- Read our rep root back: the write goes through sethiddenproperty inside a pcall, so an executor whose
--- sethiddenproperty does nothing for this property would look exactly like success. KH is expected to read
+-- sethiddenproperty does nothing for this property would look exactly like success. LxY is expected to read
 -- back the target's head hitbox, UE's gun path "Terrain", and our own root part means the write had no effect.
 local readBack = "n/a"
 local getHidden = K.fn("gethiddenproperty")
@@ -90852,7 +90852,7 @@ if K.UndergroundActive() then
 arg:_Reset()
 return
 end
--- Careful style is the LY hub's ragebot (module LYC) on its own Heartbeat: KH's planner lets go once and
+-- Careful style is the LY hub's ragebot (module LYC) on its own Heartbeat: LxY's planner lets go once and
 -- then stays out of it. LY never touches the assembly history flags, so they go back to the off values.
 if K.RagebotStyle(v115.Data.Ragebot.KnifeMode) == "Careful" then
 if arg._enabled and arg._historyStyle ~= "Careful" then
@@ -90867,8 +90867,8 @@ pcall(carefulTargetHud, arg)
 return
 end
 arg._lyCareful = false
--- Mantis style runs on its own Heartbeat (module MT): KH's planner lets go once and stays out of it, and the
--- assembly history flags go back to the off values (Mantis is not KH).
+-- Mantis style runs on its own Heartbeat (module MT): LxY's planner lets go once and stays out of it, and the
+-- assembly history flags go back to the off values (Mantis is not LxY).
 if K.RagebotStyle(v115.Data.Ragebot.KnifeMode) == "Mantis" then
 if arg._enabled and arg._historyStyle ~= "Mantis" then
 arg:_ApplyHistoryFlags(true)
@@ -90936,7 +90936,7 @@ arg._gugugagaClientNow = clientCFrame
 end
 -- FW UE style: never attacks. Sits in the void for FW_VOID_SECONDS, then under the InstakillOOB
 -- (Translocate, point computed in the Translocate compute) for FW_TRANSLOCATE_SECONDS, then straight
--- back to the void. Both times are fixed (no menu), the same for every enemy: there is no UE / KH
+-- back to the void. Both times are fixed (no menu), the same for every enemy: there is no UE / LxY
 -- detection any more.
 local mode = v115.Data.Ragebot.Evasion.Mode
 local fwue = K.RagebotStyle(v115.Data.Ragebot.KnifeMode) == "FWUE"
@@ -91400,7 +91400,7 @@ local function k8xShouldVoid(arg, action, target, ownRoot)
 	return false
 end
 
--- k8x picks its OWN weapon: KH's getAction (slot priority, Weapons.Enabled switches, OnEmpty) is not consulted.
+-- k8x picks its OWN weapon: LxY's getAction (slot priority, Weapons.Enabled switches, OnEmpty) is not consulted.
 -- Order: a loaded gun that is already in hand, else the lowest-slot loaded gun (Swap), else a gun that only needs
 -- a reload (held one first, then lowest slot). With no usable gun it returns nil plus the item in hand, so the
 -- caller can void-spam when that is a melee / utility item instead of a gun.
@@ -91449,7 +91449,7 @@ local function k8xPickAction(arg)
 	return nil, held
 end
 
--- KH hides with its own evasion plan, UE with UE's void
+-- LxY hides with its own evasion plan, UE with UE's void
 local function ragebotStartDelayPlan(arg, arg5, arg6, arg7)
 if isUE() then
 return ueVoidPlan(arg, nil, arg5, "round start delay (void)...")
@@ -91526,7 +91526,7 @@ end
 local tpHeight = cfg.TpHeight
 local home = arg._gugugagaHome or rootPart.CFrame
 if tpHeight > 0 and rootPart.Position.Y < home.Position.Y + tpHeight * 0.5 then
--- Not up there: the first frame, or something put us back down. Checked EVERY frame, not once: KH's RootDesync
+-- Not up there: the first frame, or something put us back down. Checked EVERY frame, not once: LxY's RootDesync
 -- puts its saved CFrame back in the same Heartbeat when the plan clears the server CFrame (SetServerCFrame(nil) with
 -- an _oldCFrame from the frame before), and the game teleports us to a spawn at the start of every round, which
 -- does not _Reset us. Jump again from where the client really is now; that spot becomes home (where we land) and
@@ -91729,7 +91729,7 @@ end)
 return knife or first
 end
 
--- gugugaga: the fixed point above the map (arg._gugugagaPoint) is where we PARK, and from there we hit KH's target
+-- gugugaga: the fixed point above the map (arg._gugugagaPoint) is where we PARK, and from there we hit LxY's target
 -- with the GAME'S OWN melee input (LocalFighterState:Input, the call a mouse press ends in, so the packet that goes out
 -- is the game's native one), once per frame. Melee only, no gun is ever fired. The melee weapon is taken by
 -- _GugugagaMelee, also during the climb. The hiding spot under the lowest killing OOB part is not used any more.
@@ -91848,7 +91848,7 @@ ueS.MarkVoid()
 k8xSetStatus("void: " .. why)
 return k8xHidePlan()
 end
--- k8x does not take KH's weapon choice (arg3 from getAction): it picks and swaps weapons itself.
+-- k8x does not take LxY's weapon choice (arg3 from getAction): it picks and swaps weapons itself.
 local k8xHeld = nil
 arg3, k8xHeld = k8xPickAction(arg)
 -- a reload in progress / starting (Type == "Reload" starts it here, WeaponAction sends the Reload packet)
@@ -94878,7 +94878,7 @@ end))
 -- frame, with NO gate -- no cooldown, no "is the ragebot busy" test. When the feature is off the
 -- cell simply stays cleared and the apply is skipped, which is what makes it self-disabling.
 --
--- This is also why the call must not sit before the ragebot here: kh's ragebot Update bails via
+-- This is also why the call must not sit before the ragebot here: LxY's ragebot Update bails via
 -- _Reset() on every idle frame, and _Reset ends in SetServerCFrame(nil), so a write placed earlier
 -- was nulled in the same frame and never replicated -- the reason this did nothing in game.
 -- It still runs after v199:HeartbeatUpdate(), which stashes the real client CFrame in _oldCFrame
@@ -95019,9 +95019,9 @@ local LY_LOGO_Y_B64 = "iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAAXO0lEQVR42
 
 K.Mark("bootstrap + main")
 --==========================================================================
---  Kicia's bootstrap (b8) and main (j1), as in the dump. Left out of b8:
+--  LxY's bootstrap (b8) and main (j1), as in the dump. Left out of b8:
 --  the analytics client (kicia.cc) and the Luarmor auto-execute writer.
---  The anti-cheat bypass (b7) is replaced above. Kicia's online user
+--  The anti-cheat bypass (b7) is replaced above. LxY's online user
 --  service (eZ) is offline.
 --==========================================================================
 local GlobalTrove = tbl17.n()
@@ -95146,7 +95146,7 @@ K.Mark("ui form")
 do
     -- one file per account (like the rest of its settings, in K.AccountDir), so each account keeps its own menu form
     local MODE_FILE = K.AccountDir .. "/ui_style.txt"
-    local function valid(m) return m == "Classic" or m == "Material 3" or m == "Starlight" or m == "Lite" or m == "Setsuna" or m == "Setsuna Drop" or m == "Matcha" or m == "KH V2" or m == "Wheel" end
+    local function valid(m) return m == "Classic" or m == "Material 3" or m == "Starlight" or m == "Lite" or m == "Setsuna" or m == "Setsuna Drop" or m == "Matcha" or m == "LxY V2" or m == "Wheel" end
     function K.UIMode()
         local m = getgenv().LxYUI
         if valid(m) then return m end
@@ -95155,6 +95155,7 @@ do
             local ok, text = pcall(function() if isf(MODE_FILE) then return rdf(MODE_FILE) end end)
             if ok and type(text) == "string" then
                 text = string.match(text, "^%s*(.-)%s*$")
+                if text == "KH V2" then text = "LxY V2" end
                 if valid(text) then return text end
             end
         end
@@ -95190,7 +95191,7 @@ K.Mark("starlight backend")
 --    * Gradient colours are edited as one colour; the skin changer, viewport, icon strip and gear widgets have
 --      no Starlight equivalent (the skin changer page shows a button back to the classic menu).
 --==========================================================================
-K.LoadAltUI = function() -- Starlight / Lite / Setsuna / Matcha / KH V2 forms: defined when one of them is first chosen
+K.LoadAltUI = function() -- Starlight / Lite / Setsuna / Matcha / LxY V2 forms: defined when one of them is first chosen
     if K.AltUILoaded then return end
     K.AltUILoaded = true
     local StarUI = {}
@@ -97367,7 +97368,7 @@ end
         if parent ~= nil then inst.Parent = parent end
         return inst
     end
-    -- the KH V2 form has square corners everywhere (set per menu in newMenu)
+    -- the LxY V2 form has square corners everywhere (set per menu in newMenu)
     local sharpCorners = false
     local function corner(inst, px) return mk("UICorner", { CornerRadius = UDim.new(0, sharpCorners and 0 or px) }, inst) end
     local function circle(inst) return mk("UICorner", { CornerRadius = sharpCorners and UDim.new(0, 0) or UDim.new(0.5, 0) }, inst) end
@@ -100733,16 +100734,16 @@ end
         page._scroll.CanvasPosition = Vector2.zero
     end
 
-    ----------------------------------------------------------------------------------------------- KH V2
-    -- Sixth form of the menu: the "Kiciahook V2" look. A small square-cornered window with a 1 px blue frame, a thin
-    -- title bar ("Kiciahook V2 | Rivals"), a row of tabs and, for a tab with several pages, a row of page tabs under
+    ----------------------------------------------------------------------------------------------- LxY V2
+    -- Sixth form of the menu: the "LxY V2" look. A small square-cornered window with a 1 px blue frame, a thin
+    -- title bar ("LxY V2 | Rivals"), a row of tabs and, for a tab with several pages, a row of page tabs under
     -- it. Everything is flat dark grey with the blue accent, drawn in the Ubuntu font. The window has one fixed size (the
     -- newer KHv2UI dropped the resize handles; it only scales down to fit a small screen) and a touch screen gets a
     -- static "Open" box at the top centre. It is a Matcha with another shell and theme (square corners come from
     -- sharpCorners, set in newMenu), so it reuses the Lite widgets and every page builder works unchanged.
     ;(function() -- own function (see the end of this block): V2 must not add locals to the saturated main chunk
     local V2_W, V2_H, V2_HEAD = 520, 360, 22
-    local V2_TITLE = "Kiciahook V2 | Rivals"
+    local V2_TITLE = "LxY V2 | Rivals"
 
     local SV2 = {}
     SV2.__lite = true
@@ -100776,15 +100777,15 @@ end
 
     function SV2:_initTheme()
         self._theme = v2Theme()
-        self._themes = { ["KH V2"] = v2Theme() }
+        self._themes = { ["LxY V2"] = v2Theme() }
         self._themeExt = ".starlight"
         self._themeDir = "Starlight Interface Suite/LxYHook/themes"
-        self._themeName = "KH V2"
+        self._themeName = "LxY V2"
     end
 
     function SV2:_themeNames()
         local names = SLite._themeNames(self)
-        table.insert(names, 1, "KH V2")
+        table.insert(names, 1, "LxY V2")
         return names
     end
 
@@ -100799,7 +100800,7 @@ end
     end
 
     function SV2:_buildShell()
-        local gui = mk("ScreenGui", { Name = "Kiciahook V2 Interface", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 100000,
+        local gui = mk("ScreenGui", { Name = "LxY V2 Interface", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 100000,
             ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Enabled = false })
         local placed = pcall(function() gui.Parent = gethui() end)
         if not placed or gui.Parent == nil then gui.Parent = game:GetService("CoreGui") end
@@ -100881,7 +100882,7 @@ end
 
         -- open button for touch screens: a static 50 x 50 box at the top centre that opens and closes the menu. It lives in
         -- its own gui because the menu's gui is switched off while the menu is hidden. (open button by Neteless, don't steal)
-        local openGui = mk("ScreenGui", { Name = "Kiciahook V2 Open", ResetOnSpawn = false, DisplayOrder = 100001, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
+        local openGui = mk("ScreenGui", { Name = "LxY V2 Open", ResetOnSpawn = false, DisplayOrder = 100001, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
         local openPlaced = pcall(function() openGui.Parent = gethui() end)
         if not openPlaced or openGui.Parent == nil then openGui.Parent = game:GetService("CoreGui") end
         self._openGui = openGui
@@ -100990,7 +100991,7 @@ end
     -- Drag the dial (after a flick it keeps turning and settles on a tab), scroll over it, click a tab name to turn the
     -- dial to it, or click the hub for a random spin: wherever the dial stops, that tab opens.
     -- It is a Matcha with another shell and theme, so it reuses the Lite widgets and every page builder works unchanged.
-    ;(function() -- own function, like KH V2: no new locals in the saturated chunk
+    ;(function() -- own function, like LxY V2: no new locals in the saturated chunk
     local WH_W, WH_H, WH_HEAD = 880, 560, 46
     local WH_R, WH_IN, WH_HUB, WH_LBL = 210, 80, 54, 146 -- dial radius, its centre's distance from the right edge, hub radius, tab-name radius
     local WH_GAP = 18 -- the page area ends this far left of the dial
@@ -102582,7 +102583,7 @@ K.Mark("weapon visuals")
 --==========================================================================
 --  Weapon Visuals from LY.lua: the first-person weapon motion switch, the arm and gun chams
 --  (material, colour, transparency, wireframe) and the muzzle flash switch run on the code of LY.lua; the options
---  of the Weapon Visuals page are what drives it (kh's own versions of these are switched off).
+--  of the Weapon Visuals page are what drives it (LxY's own versions of these are switched off).
 --  The LY code is used as it is: it makes its elements on a small stand-in section (no window), and each element
 --  that has a counterpart in the script's settings is linked to that setting.
 --==========================================================================
@@ -105182,7 +105183,7 @@ do
 
 		-- The Knife's 1-in-10 rare inspect plays one more sound, straight from Inspect and not from a SoundCallback. It is
 		-- dropped on the two ported knives only. Hooked once a knife is on screen, so the game has loaded the module itself.
-		-- CreateSound is wrapped, not Inspect: KH's animation disabler rewrites constants inside Inspect.
+		-- CreateSound is wrapped, not Inspect: LxY's animation disabler rewrites constants inside Inspect.
 		local rareHooked = false
 		local function hookRareSound()
 			if rareHooked then return end
@@ -105257,7 +105258,7 @@ K.Mark("ly skins")
 --==========================================================================
 --  LY custom skins (ported from LYHub): extra Contraband-style skins built on stock
 --  viewmodels. They are registered into CosmeticLibrary before Kicia reads it, so they
---  show up in Kicia's skin list; their models are built on demand.
+--  show up in LxY's skin list; their models are built on demand.
 --==========================================================================
 local function setupLYSkins()
 	local MD3 = {}
@@ -106438,7 +106439,7 @@ MD3.LYSkinData["Warpstone (Custom Skin)"] = [=[{'src':'Elixir','il':{'Image':'rb
 				local json = MD3.LYSkinData[name]
 				if MD3.CustomCosmetics[name] then
 					cosmetic = table.clone(MD3.CustomCosmetics[name])
-					-- Kicia's catalog only lists the rarities it knows (no "Contraband"), so every
+					-- LxY's catalog only lists the rarities it knows (no "Contraband"), so every
 					-- custom skin is filed under "Unobtainable" or it would be filtered out.
 					cosmetic.Rarity = "Unobtainable"
 				elseif json then
@@ -106474,7 +106475,7 @@ MD3.LYSkinData["Warpstone (Custom Skin)"] = [=[{'src':'Elixir','il':{'Image':'rb
 		return true
 	end
 
-	-- Called from Kicia's weapon-data hooks. Returns true when the skin can be used right now;
+	-- Called from LxY's weapon-data hooks. Returns true when the skin can be used right now;
 	-- otherwise starts building it in the background and returns false (caller falls back to stock).
 	-- Makes the game's UI (hotbar icons, menus) read the weapon data again, the way LYHub does after
 	-- an equip: PlayerDataController.CurrentData:GetDataChangedSignal(field) is fired by hand.
@@ -106834,7 +106835,7 @@ end
 
 -- >>> Radiant Buddy charm BEGIN
 -- "Radiant" rank for the rank-charm override (段位吊飾替換). Ported from the Valorant clone 卡斯巴 (BuddyTemplates.radiant_buddy).
--- KH's rank list gets a "Radiant" row whose ELO is the sentinel RADIANT_ELO (patched into the d7 module above). The game's
+-- LxY's rank list gets a "Radiant" row whose ELO is the sentinel RADIANT_ELO (patched into the d7 module above). The game's
 -- SeasonLibrary:FormatSeasonRankCharm(model, season, elo, leaderboardRank) normally keeps only the Extra child named after the
 -- player's rank and destroys the rest; for the sentinel ELO it keeps nothing of the stock tiers and puts the Radiant Buddy mesh
 -- in their place, hung from the same Hook ring. The four PBR maps load straight from the source's rbxassetid in
@@ -107200,7 +107201,7 @@ do
 end
 -- <<< Charm anchor fit END
 
---  Kicia's error reporter needs a sink; ours prints to the F9 console.
+--  LxY's error reporter needs a sink; ours prints to the F9 console.
 tbl17.b().use({ Report = function(_, e)
     local detail = type(e) == "table" and (e.Detail or e.Operation) or e
     KQ("[Kicia Rebuild] " .. tostring(detail))
@@ -108050,7 +108051,7 @@ K.Mark("team hud")
 --  Teams: the TeamID player attribute, the match: the EnvironmentID attribute (the same tests as the ragebot).
 --  Weapon: FighterController:GetFighter(player).EquippedItem. Target: K.HudAimTarget, set by the Target HUD's
 --  Update (the ragebot calls it every frame with its target).
---  Status: KH's own Hacker Detector (the "Hacker" player tag, K.IsTaggedHacker): RAGE once the detector has
+--  Status: LxY's own Hacker Detector (the "Hacker" player tag, K.IsTaggedHacker): RAGE once the detector has
 --  tagged the enemy, LEGIT otherwise. The detector runs while Hacker Detector, Prioritize Hackers, Evade When
 --  Target Hacking or Knife Mode Auto is on; "Clear Hacker Tags" resets it.
 --  Settings: config.Data.TeamHud, menu: Visuals > HUD > Team HUD.
