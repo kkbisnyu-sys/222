@@ -12578,7 +12578,7 @@ function K.RagebotStyle(picked)
     return picked
 end
 -- build marker: shows in the F9 console so you can tell which copy of the script is running
-K.Build = "2026-10-24 (52): Starlight autoload theme applied on load, Starlight open / close animation removed, colour picker loops only while open, Starlight fade no longer leaves pages see-through (templates skipped, fade values refreshed), Starlight acrylic glass removed, Setsuna UI removed, Starlight window fade back (fade over the open page only), Starlight builds each page on its first open (like the classic menu), Starlight embedded (no download / loadstring, acrylic glass off unless KiciaStarlightAcrylic),switching to Starlight reuses its downloaded model and compiled code, menu build times logged,no getfenv (Luau fast paths stay on), controllers required once, Target HUD writes only changes, Starlight performance pass (lazy tooltips, theme bindings in place, popups idle while closed), Starlight menu opens and closes instantly, Starlight controls linked to the settings, Starlight lag fixes, Starlight is the default UI, Solix and Sleepy styles removed, Auto Ragebot Style (LxY, FW UE vs hackers), auto loadout logs every step, auto loadout retries 3 times, name / display name spoofer rewritten, FW Weapon Check (FW UE only), melee follows the knife rule, hide point stays under the instakill OOB, mouse keybinds, heavy attack cooldown override"
+K.Build = "2026-12-22 (53): low-load fps cap survives server switches, FW UE reload check fixed, shared logs capped, Starlight autoload theme applied on load, Starlight open / close animation removed, colour picker loops only while open, Starlight fade no longer leaves pages see-through (templates skipped, fade values refreshed), Starlight acrylic glass removed, Setsuna UI removed, Starlight window fade back (fade over the open page only), Starlight builds each page on its first open (like the classic menu), Starlight embedded (no download / loadstring, acrylic glass off unless KiciaStarlightAcrylic),switching to Starlight reuses its downloaded model and compiled code, menu build times logged,no getfenv (Luau fast paths stay on), controllers required once, Target HUD writes only changes, Starlight performance pass (lazy tooltips, theme bindings in place, popups idle while closed), Starlight menu opens and closes instantly, Starlight controls linked to the settings, Starlight lag fixes, Starlight is the default UI, Solix and Sleepy styles removed, Auto Ragebot Style (LxY, FW UE vs hackers), auto loadout logs every step, auto loadout retries 3 times, name / display name spoofer rewritten, FW Weapon Check (FW UE only), melee follows the knife rule, hide point stays under the instakill OOB, mouse keybinds, heavy attack cooldown override"
 KQ("[Kicia Rebuild] build " .. K.Build)
 
 local Players = game:GetService("Players")
@@ -13207,6 +13207,10 @@ do
         ["Auto, keep 3D on"] = "自動,保留 3D 畫面",
         ["Off"] = "關閉",
         ["Cuts the load when several clients are open: 3D rendering off, lower graphics and an fps cap (both adjustable with the two sliders below). Auto = only while this Roblox window is not the active one. Keep 3D on = lower quality and fps cap only. Always = also while the window is active."] = "同時開好幾個 Roblox 時降低負擔:關閉 3D 畫面、降低畫質、限制 FPS(畫質和 FPS 上限可用下面兩個滑桿調整)。自動 = 只有這個 Roblox 視窗不在前景時才啟用。保留 3D 畫面 = 只降畫質和鎖 FPS。一直開著 = 視窗在前景時也啟用。",
+        ["Only attack an enemy right after it fired or swung, or while its weapon cools down or reloads: go to it, shoot as much as fits and go back to the void just before its weapon can fire again. Weapons with a cooldown under the attack prep (rifles, SMGs, pistols) are only answered on the last shot of the magazine."] = "只在敵人剛開槍或揮刀後,或他的武器正在冷卻、換彈時才攻擊:過去打到時間剛好用完,在他能再次開火之前回到虛空。冷卻比攻擊準備時間短的武器(步槍、衝鋒槍、手槍),只在他打完彈匣最後一發時才反擊。",
+        ["On-screen HUDs: Division HUD, Team HUD and Score HUD."] = "畫面上的資訊面板:準星資訊面板、隊伍資訊面板和比分面板。",
+        ["How bright the lyrics over the enemies are with Neon Glow on: the higher, the more they bloom (too high and the letters wash out to white)"] = "霓虹發光開啟時,敵人頭上歌詞的亮度:越高光暈越強(太高字會糊成一片白)",
+        ["3D rings and particles around the muzzle of your gun."] = "槍口周圍的 3D 光環和粒子特效。",
         ["Low-Load FPS Cap"] = "低負載 FPS 上限",
         ["Low-Load Graphics Quality"] = "低負載畫質等級",
         ["FPS cap while low-load is active (5-360). Lower = less CPU/GPU per client. Saved per account."] = "低負載啟用時的 FPS 上限(5-360)。越低每個客戶端越省 CPU/GPU。每個帳號各自儲存。",
@@ -15376,6 +15380,10 @@ do
         if (tonumber(prev.maxStall) or 0) >= 3 then
             return string.format("the game froze for %.1f s shortly before the end (hang, then killed or crashed)", tonumber(prev.maxStall))
         end
+        if prev.focused == true then
+            return "no warning of any kind, and the Roblox window was the active one: it may simply have been closed by "
+                .. "hand (a client crash or a killed process looks the same from here)"
+        end
         return "no warning of any kind (no kick prompt, no disconnect, no memory or freeze signs): the process was "
             .. "terminated from outside - anti-cheat termination, a client crash, or the window / task was closed"
     end
@@ -15452,6 +15460,20 @@ do
         end)
     end
 
+    -- these logs are shared by every account and only ever grew (20 MB in five days): keep the newest part
+    if rdf and wrf and isf then
+        for _, name in ipairs({ "round_delay.log", "rerun_loader.log", "crash_reports.log" }) do
+            pcall(function()
+                local file = dir .. "/" .. name
+                if not isf(file) then return end
+                local text = rdf(file)
+                if #text <= 1048576 then return end
+                local cut = string.find(text, "\n", #text - 262144, true) or (#text - 262144)
+                wrf(file, string.sub(text, cut + 1))
+            end)
+        end
+    end
+
     local conns = {}
     local function hook(signal, fn)
         local ok, c = pcall(function() return signal:Connect(fn) end)
@@ -15479,15 +15501,8 @@ do
             saveState()
         end
     end)
-    pcall(function()
-        game:BindToClose(function()
-            if state.state ~= "teleport" then
-                K.Log("info", "BindToClose")
-                state.state, state.beat = "left", os.time()
-                saveState()
-            end
-        end)
-    end)
+    -- closing the window cannot be seen from a client script (BindToClose is server only): the state file keeps
+    -- whether the window was the active one, and guessCause uses it
 
     -- Roblox's own error prompts (kicks, lost connection, ...) and script errors
     local GuiService = game:GetService("GuiService")
@@ -15510,8 +15525,9 @@ do
     end)
     pcall(function()
         local UIS = game:GetService("UserInputService")
-        hook(UIS.WindowFocused, function() K.Crumb("window focused") end)
-        hook(UIS.WindowFocusReleased, function() K.Crumb("window lost focus") end)
+        pcall(function() state.focused = isrbxactive() == true end)
+        hook(UIS.WindowFocused, function() state.focused = true K.Crumb("window focused") end)
+        hook(UIS.WindowFocusReleased, function() state.focused = false K.Crumb("window lost focus") end)
     end)
 
     -- Low-load mode. With several clients open (5 on one RTX 4060 in the 2026-11-14 18:2x logs) every one fell to
@@ -15575,6 +15591,37 @@ do
             return Enum.QualityLevel["Level" .. string.format("%02d", K.PerfQuality or 1)]
         end
         local cur, saved = "normal", nil -- "normal" | "low" | "low-keep3d"
+        -- A server switch keeps the fps cap but not this script, so the next copy used to read the low-load cap as
+        -- the player's own one and "restored" 10 fps. While low-load is on the real cap is kept in a file:
+        -- "<real cap> <low-load cap>". It is deleted when the cap is put back, so a file found at start means the
+        -- cap was never put back.
+        local capFile = K.AccountDir .. "/perf_cap_restore.txt"
+        local function readCapNote()
+            local real, low
+            pcall(function()
+                if isfile(capFile) then real, low = string.match(readfile(capFile), "^(%d+) (%d+)") end
+            end)
+            return tonumber(real), tonumber(low)
+        end
+        local function writeCapNote(real)
+            pcall(function()
+                if type(real) == "number" then
+                    writefile(capFile, string.format("%d %d", math.floor(real + 0.5), K.PerfCap or 60))
+                end
+            end)
+        end
+        local function dropCapNote()
+            pcall(function() if isfile(capFile) then delfile(capFile) end end)
+        end
+        local function realCap()
+            local now = getfpscap()
+            if type(now) ~= "number" then return nil end
+            local real, low = readCapNote()
+            if real ~= nil and math.abs(now - low) < 1 then return real end
+            -- no note, but the cap is the low-load one: left over from before the note existed; 60 is Roblox's default
+            if real == nil and now > 0 and now < 60 and math.abs(now - (K.PerfCap or 60)) < 1 then return 60 end
+            return now
+        end
         local function active()
             local ok, a = pcall(isrbxactive)
             if ok and type(a) == "boolean" then return a end
@@ -15595,12 +15642,14 @@ do
                 if s.quality ~= nil then pcall(function() settings().Rendering.QualityLevel = s.quality end) end
                 -- getfpscap() gives 0 when it cannot be read; setfpscap(0) means the 2000 maximum, i.e. uncapped
                 pcall(setfpscap, (type(s.cap) == "number" and s.cap > 0) and s.cap or 0)
+                dropCapNote()
                 K.Log("perf", string.format("low-load off (cap back to %s)", tostring(s.cap)))
                 saved, cur = nil, "normal"
             end
             if target ~= "normal" then
                 saved = {}
-                pcall(function() saved.cap = getfpscap() end)
+                pcall(function() saved.cap = realCap() end)
+                writeCapNote(saved.cap)
                 pcall(function() saved.quality = settings().Rendering.QualityLevel end)
                 local r1 = target == "low-keep3d" or pcall(function() RS:Set3dRenderingEnabled(false) end)
                 local r2 = pcall(function() settings().Rendering.QualityLevel = qualityEnum() end)
@@ -15611,6 +15660,19 @@ do
                     tostring(K.PerfMode), tostring(r1), tostring(r2), tostring(r3), tostring(saved.cap), tostring(saved.quality)))
             end
         end
+        -- arrived from a server where low-load was on, and it is not wanted here: put the real cap back
+        if want() == "normal" then
+            local real, low = readCapNote()
+            if real ~= nil then
+                pcall(function()
+                    if math.abs(getfpscap() - low) < 1 then
+                        setfpscap(real)
+                        K.Log("perf", string.format("cap put back to %d after the server switch", real))
+                    end
+                end)
+                dropCapNote()
+            end
+        end
         task.spawn(function()
             while not K.destroyed do
                 setState(want())
@@ -15619,6 +15681,7 @@ do
                     if appliedCap ~= K.PerfCap then
                         appliedCap = K.PerfCap
                         pcall(setfpscap, K.PerfCap or 60)
+                        writeCapNote(saved and saved.cap)
                     end
                     if appliedQ ~= K.PerfQuality then
                         appliedQ = K.PerfQuality
@@ -86804,13 +86867,13 @@ function rage.RT.same(a, b)
 	pcall(function() idB = b:Get("ObjectID") end)
 	return idA ~= nil and idA == idB
 end
-function rage.RT.reloading(item, now)
+-- _reload_cooldown is a field of the item table (tick() time the reload ends), not an Instance attribute.
+-- `margin`: seconds before the end that already count as finished.
+function rage.RT.reloading(item, now, margin)
 	local busy = false
 	pcall(function()
-		local rc = item:GetAttribute("_reload_cooldown")
-		if type(rc) == "number" and now < rc then busy = true end
-		local sc = item:GetAttribute("_shoot_cooldown_no_ammo")
-		if type(sc) == "number" and now < sc then busy = true end
+		local rc = item._reload_cooldown
+		busy = type(rc) == "number" and rc - now > (margin or 0)
 	end)
 	return busy
 end
@@ -86826,7 +86889,7 @@ function rage.RT.plan(action, now)
 			rage.RT.clear()
 			return nil
 		end
-		if rage.RT.reloading(gun, now) then
+		if rage.RT.reloading(gun, now, 0.3) then -- 0.3: same margin as the attack check in rageFire
 			rt.readyAt, rt.pending, rt.ack = nil, nil, nil
 			return {}
 		end
@@ -86974,7 +87037,11 @@ local function rageGetAction()
 	end
 	local function isEquipped(it)
 		local v = false
-		pcall(function() v = it:IsEquipped() end)
+		pcall(function()
+			local e = it.IsEquipped -- a boolean field on the game's own items, a method on LxY's wrappers
+			if type(e) == "function" then e = e(it) end
+			v = e == true
+		end)
 		if v then return true end
 		pcall(function() v = isSameItem(lf.EquippedItem, it) end)
 		return v == true
@@ -87348,21 +87415,10 @@ local function rageFire()
 	local hubSniper = isSniper
 	local cfg = rageSlotConfig(slot)
 
-	-- Reload action: send the StartReloading remote (throttled; gated by server
-	-- attributes so we don't spam while an in-progress reload is already running).
+	-- Reload action: send the StartReloading remote (throttled; not sent while a
+	-- reload is already running).
 	if action.type == "Reload" then
-		local serverReloading = false
-		pcall(function()
-			local rc = item:GetAttribute("_reload_cooldown")
-			if type(rc) == "number" and now < rc then serverReloading = true end
-		end)
-		if not serverReloading then
-			pcall(function()
-				local sc = item:GetAttribute("_shoot_cooldown_no_ammo")
-				if type(sc) == "number" and now < sc then serverReloading = true end
-			end)
-		end
-		if not serverReloading then
+		if not rage.RT.reloading(item, now) then
 			local ammo, maxAmmo = 0, 0
 			pcall(function() ammo    = item:Get("Ammo") or 0 end)
 			pcall(function() maxAmmo = (item.Info and item.Info.MaxAmmo) or item:Get("MaxAmmo") or 0 end)
@@ -87384,24 +87440,9 @@ local function rageFire()
 		return false  -- hold fire while reloading
 	end
 
-	-- action.type == "Attack" — also gate on server reload attributes and
+	-- action.type == "Attack" — also gate on the reload in progress and
 	-- the segmented-reload window (shotgun refills one shell at a time).
 	if not isMelee then
-		local serverReloading = false
-		pcall(function()
-			local rc = item:GetAttribute("_reload_cooldown")
-			if type(rc) == "number" and now < rc then serverReloading = true end
-		end)
-		if not serverReloading then
-			pcall(function()
-				local sc = item:GetAttribute("_shoot_cooldown_no_ammo")
-				if type(sc) == "number" and now < sc then serverReloading = true end
-			end)
-		end
-		if serverReloading then
-			rage._attackStart = nil -- waiting on the reload: let evasion run instead of standing still
-			return false
-		end
 		local ammo, maxAmmo = 0, 0
 		pcall(function() ammo    = item:Get("Ammo") or 0 end)
 		pcall(function() maxAmmo = (item.Info and item.Info.MaxAmmo) or item:Get("MaxAmmo") or 0 end)
@@ -87413,8 +87454,7 @@ local function rageFire()
 		-- The server keeps ignoring shots for ~0.7 s after a gun reload
 		-- finishes (ammo already shows full): those shots were spent as blanks.
 		-- Measured: accepted once the client's reload cooldown had <= 0.36 s left.
-		local rcd = item._reload_cooldown
-		if type(rcd) == "number" and rcd - now > 0.3 then
+		if rage.RT.reloading(item, now, 0.3) then
 			rage._attackStart = nil
 			return false
 		end
