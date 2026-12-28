@@ -13100,6 +13100,7 @@ do
         ["dodging a knife"] = "躲刀中",
         ["finishing"] = "補刀中",
         ["reloading"] = "換彈中",
+        ["healing"] = "補血中",
         ["ahead, hiding"] = "領先,躲著",
         ["tied, hiding"] = "平手,躲著",
         ["hiding"] = "躲著",
@@ -90415,6 +90416,18 @@ local function hitHideBuild(ctx)
 	local getId = getthreadidentity or function() return 8 end
 	local fireServer = (clonefunction or function(f) return f end)(Instance.new("RemoteEvent").FireServer)
 	local PI2 = math.pi / 2
+	-- a public match lost 2:5 on 2026-12-28 (rounds there last about 90 s, not 30, and the enemy healed itself):
+	local DUD = 2              -- magazines without one hit on somebody holding a knife = we cannot hit it like this ...
+	local DUD_REST = 6         -- ... stay away this long, then try half a magazine again (one that really stabs is hit then)
+	local LAST_TRY = 60        -- ... behind and this far into the round: shoot anyway, there is nothing left to save
+	local FAR_WASTE = 15       -- this many bullets without a hit while it was far outside the map = they never count ...
+	local FAR_KNIFE = 40       -- ... with a melee weapon in its hand (it is shot right after its swing, just as it goes): this many
+	local FLY_TRY = 0.7        -- s riding above one that floats outside the map without a hit = it is not where we see it ...
+	local FLY_MISS = 2         -- ... this many of those in a row = not again this round (one more try every round)
+	local FAR_WAIT = 0.25      -- ... so from then on go out only when it is back (not away longer than this)
+	local TIE_WAIT = 8         -- tied against a burst weapon that is in the map: try again after this long
+	local HEAL_AWAY = 3        -- it healed: stay away until this long after it put the Medkit away (it draws and shoots at once)
+	local HEAL_FLICK = 0.4     -- ... it only took it out for a moment at full HP: this long
 
 	local M = { State = "idle", Shots = 0, Visits = 0, Stance = "-", Target = nil }
 	local closed = false
@@ -90558,6 +90571,54 @@ local function hitHideBuild(ctx)
 		local ok, v = pcall(function() return ctx.fighterOf(p).EquippedItem.__type == "Melee" or ctx.fighterOf(p).EquippedItem.Name == "Knife" end)
 		return ok and v == true
 	end
+	-- Maul, Chainsaw ...: a melee weapon that is not a knife. It reaches 6-8 studs (the Maul's slam 24), and whoever holds
+	-- one often sits inside the floor, where nothing shot from above lands. So ride along CLUB_GAP studs away and try one
+	-- angle after the other; `near` = the muzzle in the packet right at its body, else the one of stance A
+	local CLUB_GAP = 30
+	local FAR_OPEN = 12        -- s into the round before a bullet is spent on one that is far away (unless that ever hit it)
+	local POP_TRY = 0.35       -- s without a hit before the other stance is tried on one that shows up with its gun (a hit shows after 0.07-0.25)
+	local CLUB_TRY = 0.75      -- s an angle gets to land something
+	local CLUB_WAYS = {
+		{ off = Vector3.new(0, CLUB_GAP, 0.05) },
+		{ off = Vector3.new(0, CLUB_GAP, 0.05), near = true },
+		{ off = Vector3.new(0, -CLUB_GAP, 0.05), near = true },
+		{ off = Vector3.new(0, -CLUB_GAP, 0.05) },
+		{ off = Vector3.new(CLUB_GAP, 0, 0.05), near = true },
+	}
+	local function holdsClub(p)
+		local ok, v = pcall(function() return ctx.fighterOf(p).EquippedItem.Info.Type == "Melee" end)
+		return ok and v == true and not holdsMelee(p)
+	end
+	-- is there a floor right above it (it sits inside or under the ground)?
+	local function buried(pos, char)
+		local ok, v = pcall(function()
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { char, lp.Character }
+			params.RespectCanCollide = true
+			local hit = workspace:Raycast(pos + Vector3.new(0, 9, 0), Vector3.new(0, -9.5, 0), params)
+			return hit ~= nil
+		end)
+		return ok and v == true
+	end
+	-- a place where the game kills within a few seconds
+	local function deadly(pos)
+		local ok, v = pcall(function()
+			for _, part in game:GetService("CollectionService"):GetTagged("OutOfBoundsPart") do
+				local w, k = part:GetAttribute("WarnDelay") or 1, part:GetAttribute("KillDelay") or 4
+				if w ~= -1 and k ~= -1 and w + k < 4 then
+					local p, size = part.CFrame:PointToObjectSpace(pos), part.Size / 2 + Vector3.new(3, 3, 3)
+					if math.abs(p.X) <= size.X and math.abs(p.Y) <= size.Y and math.abs(p.Z) <= size.Z then return true end
+				end
+			end
+			return false
+		end)
+		return ok and v == true
+	end
+	local function healing(p)
+		local ok, v = pcall(function() return ctx.fighterOf(p).EquippedItem.Name == "Medkit" end)
+		return ok and v == true
+	end
 	-- the gun in hand: { id, name, ammo, reserve, max, cd, item }, false = something else in hand, nil = nothing
 	local function gunInHand()
 		local ok, g = pcall(function()
@@ -90575,6 +90636,75 @@ local function hitHideBuild(ctx)
 	-- Is this style the one that should play right now? In a match with a gun in hand that still has bullets; anything
 	-- else (knife, empty gun, no match) is left to the picked Ragebot Style. Asked several times a frame, so it is cached.
 	local wanted, wantedAt = false, -1
+	-- healing ourselves: stay hidden meanwhile (a step without a gun in hand only hides)
+	local function medkitInHand()
+		local ok, v = pcall(function() return ctx.fighter().EquippedItem.Name == "Medkit" end)
+		return ok and v == true
+	end
+	-- heal by ourselves while hidden, through the game's own item code (one Medkit use per 90 s, so about once a round)
+	M.AutoHeal, M.Heals = true, 0
+	local HEAL_MISS = 45       -- this much HP gone: use it as soon as nobody hits us (it gives 70 back in 6 s)
+	local HEAL_LATE = 60       -- s into the round: use it for less than that too ...
+	local HEAL_END = 78        -- ... and from here on only the quick one (25 HP at once), the long one would come too late
+	local H = nil              -- the heal in progress: { item, back, kind, at, used, hp }
+	local function itemIn(name)
+		local f = ctx.fighter()
+		for i, item in rawget(f, "Items") or f.Items do
+			if item.Name == name then return item, i end
+		end
+		return nil
+	end
+	local function take(item)
+		local f = ctx.fighter()
+		local i = table.find(rawget(f, "Items") or f.Items, item)
+		if i ~= nil then f:EquipItem(i) end
+	end
+	local function healEnd(ok)
+		local h = H
+		H = nil
+		if h == nil then return end
+		if ok then M.Heals = M.Heals + 1 else h.round.healFail = (h.round.healFail or 0) + 1 end
+		-- the gun comes back, unless the user took something else out in the meantime
+		pcall(function()
+			local hand = ctx.fighter().EquippedItem
+			if hand == nil or hand == h.item then take(h.back) end
+		end)
+		h.round.go = math.max(h.round.go or 0, os.clock() + (h.draw or 0.5) + 0.1)
+	end
+	local function healStart(round, gun, hum, kind, now)
+		local item = itemIn("Medkit")
+		if item == nil or tick() < (item._use_cooldown or 0) then return false end
+		H = { item = item, back = gun.item, kind = kind, at = now, hp = hum.Health, round = round,
+			draw = tonumber(gun.item.Info.EquipCooldown) or 0.5 }
+		take(item)
+		return true
+	end
+	local function healStep(now, hum)
+		local h = H
+		local f = ctx.fighter()
+		local hand = f.EquippedItem
+		if hum == nil or hum.Health <= 0 then healEnd(false) return end
+		if hand ~= h.item then
+			if h.held or now - h.at > 1 then healEnd(false) end
+			return
+		end
+		h.held = true
+		if h.used == nil then
+			if hum.Health >= hum.MaxHealth or now - h.at > 3 then
+				healEnd(false)
+			elseif not h.item:IsEquipping() then
+				h.used, h.hp = now, hum.Health
+				f:Input(h.kind == "Long" and "StartShooting" or "StartAiming")
+			end
+			return
+		end
+		local takes = tonumber(h.item.Info[h.kind .. "ActionTimestamp"]) or 6
+		if (h.item._use_cooldown or 0) > tick() + 5 or hum.Health >= h.hp + 10 then
+			healEnd(true)
+		elseif now - h.used > takes + 1.5 or now - h.used > 0.3 and now - h.used < takes - 0.3 and h.item._is_using == false then
+			healEnd(false)
+		end
+	end
 	function M.Wanted()
 		if closed or ctx.enabled() ~= true then return false end
 		local now = os.clock()
@@ -90586,7 +90716,7 @@ local function hitHideBuild(ctx)
 				wanted = false
 			else
 				local g = gunInHand()
-				if g ~= nil then wanted = g ~= false and (g.ammo > 0 or g.reserve > 0) end
+				if g ~= nil then wanted = g ~= false and (g.ammo > 0 or g.reserve > 0) or g == false and medkitInHand() end
 			end
 		end
 		return wanted
@@ -90599,6 +90729,7 @@ local function hitHideBuild(ctx)
 	local early = 0
 	local protectedFor = nil      -- how long the target's spawn protection lasted in the last round seen
 	local R = nil                 -- this round
+	local roundAt, roundSt = nil, nil -- when the round being played started, also seen while something else plays
 	local V = nil                 -- the visit in progress
 	local reloadAt, reloadItem = -99, nil
 
@@ -90705,7 +90836,7 @@ local function hitHideBuild(ctx)
 	local function stand(root, stance, head, now)
 		if stance == "B" then
 			if glued ~= nil then unglue(root) end
-			if R.spot == nil or R.mv and now - R.spotAt >= R.dwell then
+			if R.spot == nil or R.mv and now - (R.spotAt or 0) >= (R.dwell or MOVE) then
 				local b, old = real.cf.Position, R.spot
 				repeat
 					R.spot = CFrame.new(b.X + U(-60, 60), b.Y + U(400, 900), b.Z + U(-60, 60))
@@ -90720,6 +90851,17 @@ local function hitHideBuild(ctx)
 		if R.stood ~= stance then R.stood, R.stoodAt = stance, now end
 	end
 
+	-- it healed: right after that it draws and shoots at once, so stay away for a while
+	local function foeHeals(target, foeHum, now)
+		local healing = false
+		pcall(function() healing = ctx.fighterOf(target).EquippedItem.Name == "Medkit" end)
+		if healing then
+			local foeHp = foeHum.Health
+			if R.healHp == nil or now - (R.healAt or -9) > 0.3 then R.healHp = foeHp end
+			R.healAt = now
+			if foeHp < (foeHum.MaxHealth or 150) - 0.5 or foeHp > R.healHp + 0.5 then R.healAway = now + HEAL_AWAY end
+		end
+	end
 	local function step()
 		local now = os.clock()
 		local duel = ctx.duel()
@@ -90756,8 +90898,18 @@ local function hitHideBuild(ctx)
 
 		if R == nil then
 			R = { t0 = now, go = now, onMe = 0, hitAt = nil, hurtAt = -9 }
-			early = shotOpening and EARLY or 0
-			shotOpening = false
+			if roundAt ~= nil and now - roundAt > 1.2 then -- taking over in the middle of a round: this is not an opening
+				R.t0, R.go, R.opened, R.played, R.lateIn = roundAt, now + REST, true, true, true
+			end
+			for _, L in memory do -- every round is a new chance, a smaller one when the last ones gave nothing
+				if L.kMag then L.kMag = math.min(L.kMag, DUD - 1) end
+				if L.flyMiss then L.flyMiss = math.min(L.flyMiss, FLY_MISS - 1) end
+				if L.farN and L.farN > FAR_WASTE then L.farN = L.farN >= FAR_KNIFE and FAR_KNIFE - 5 or FAR_WASTE - 5 end
+			end
+			if not R.lateIn then
+				early = shotOpening and EARLY or 0
+				shotOpening = false
+			end
 			V = nil
 		end
 		if R.target ~= target then
@@ -90769,7 +90921,8 @@ local function hitHideBuild(ctx)
 		crouch(true)
 		if gun == nil or gun == false or head == nil then
 			hide(root)
-			M.State = "hiding"
+			if foeHum ~= nil then foeHeals(target, foeHum, now) end
+			M.State = H ~= nil and "healing" or "hiding"
 			return
 		end
 
@@ -90783,15 +90936,20 @@ local function hitHideBuild(ctx)
 		if R.foeHp ~= nil and foeHp < R.foeHp then
 			local d = math.floor(R.foeHp - foeHp + 0.5)
 			R.hitAt = now
+			L.noHit = 0
+			if R.farAt ~= nil and now - R.farAt > FAR_WAIT and now - (R.healAt or -9) > 1.5 then L.farN, L.farHit = 0, true end -- it can be hit out there
+			if holdsMelee(target) then L.kMag = 0 end
 			if V ~= nil then
 				V.dealt, V.sdealt = V.dealt + d, V.sdealt + d
 			elseif R.scored ~= nil then
-				L[R.scored] = L[R.scored] + d / 120 -- a bullet that landed after we had left
+				L[R.scored] = (L[R.scored] or 0) + d / 120 -- a bullet that landed after we had left
 			end
 		end
 		if R.hp ~= nil and hp < R.hp - 0.5 then
 			R.hurtAt = now
 			if rt < 1.7 then shotOpening = true end
+			-- shot with a gun while we were glued to it as bait: it only holds the knife to run, so no more of that
+			if R.act == "stabBait" and now - R.actAt < 0.6 and not holdsMelee(target) then L.trick = true end
 			R.tot = (R.tot or 0) + (R.hp - hp)
 			if V ~= nil then V.staken = V.staken + (R.hp - hp) end
 		end
@@ -90862,6 +91020,8 @@ local function hitHideBuild(ctx)
 			R.wasStick = R.stick
 			if R.watch and V ~= nil and not V.fly then V, R.spot, R.go = nil, nil, now + REST end
 		end
+		if melee and L.trick and R.stick then R.stick = false end
+		local dud = melee and (L.kMag or 0) >= DUD and not (ahead < 0 and rt > LAST_TRY)
 		-- far outside the map, but moving smoothly (hiding ones jump about by millions of studs every frame)
 		local off = math.max(math.abs(foePos.X), math.abs(foePos.Y), math.abs(foePos.Z))
 		if off > IN_MAP and off < 1.6e7 and R.foeAt ~= nil and (foePos - R.foeAt).Magnitude < 2e4 then
@@ -90870,10 +91030,21 @@ local function hitHideBuild(ctx)
 			R.flyAt = nil -- one odd frame (it jumps when we take or let go of its head) does not count
 		end
 		R.foeAt = foePos
-		R.fly = melee and R.flyAt ~= nil and now - R.flyAt > 0.15
+		if off < IN_MAP then R.farAt = nil else R.farAt = R.farAt or now end
+		R.fly = melee and R.flyAt ~= nil and now - R.flyAt > 0.15 and (L.flyMiss or 0) < FLY_MISS
 		if R.fly then
 			R.stick, R.watch = nil, nil
 			if V ~= nil and not V.fly then V, R.spot = nil, nil end
+		end
+		if R.fly then dud = false end
+		if dud then
+			R.dudAt = R.dudAt or now
+			if now - R.dudAt > DUD_REST * math.min(4, 2 ^ (L.duds or 0)) then
+				L.kMag, R.dudAt, L.duds = DUD - 0.5, nil, (L.duds or 0) + 1
+				if L.stick ~= nil then L.stick, L.stabBait, L.stabHop = not L.stick, 0, 0 end -- the other way of playing next
+			end
+			R.stick, R.watch = nil, true
+			if V ~= nil then V, R.spot, R.go = nil, nil, now + REST end
 		end
 		R.mv = melee and not R.stick and not R.fly
 		R.melee, M.Kind = melee, L.stick
@@ -90887,7 +91058,7 @@ local function hitHideBuild(ctx)
 				if R.gluN >= 8 then L.glu, L.flw = true, nil end
 			else
 				R.gluN = 0
-				if R.spot ~= nil and now - R.spotAt > 0.08 and (foePos - R.spot.Position).Magnitude < 25 then
+				if R.spot ~= nil and now - (R.spotAt or 0) > 0.08 and (foePos - R.spot.Position).Magnitude < 25 then
 					R.flwN = (R.flwN or 0) + 1
 					if R.flwN >= 2 and not L.glu then L.flw = true end
 				end
@@ -90906,7 +91077,7 @@ local function hitHideBuild(ctx)
 		if R.hop then early = 0 end
 		R.wait = R.late or way == 5 and not melee
 		if R.late or way == 2 and not melee and not burst and not L.glu then R.mv = true end
-		local poke = not melee and not R.late and (way == 4 or burst and way <= 2)
+		local poke = not melee and not R.late and not L.noPoke and (way == 4 or burst and way <= 2)
 		if poke and not R.opened and protectedFor ~= nil then early = EARLY end
 		M.Mode = (R.kill and (R.over and "walks-over " or R.peek and "walks-peek " or "walks ") or "") .. (melee and ("knife " .. (R.fly and "fly" or R.watch and "watch" or R.stick and "bait" or "hop") .. " " .. (L.stabBait or 0) .. "/" .. (L.stabHop or 0) .. " ") or "") .. "way" .. way .. (burst and " burst" or "") .. (poke and " poke" or "") .. (R.late and " late" or "") .. (L.glu and " glued" or "") .. (L.flw and " follows" or "")
 
@@ -90915,7 +91086,7 @@ local function hitHideBuild(ctx)
 			local key = V.opening and "O" .. V.stance or V.stance
 			V.opening = nil
 			local d, g = V.sdealt, V.staken
-			L[key] = 0.5 * L[key] + 0.5 * ((d == 0 and g == 0) and -0.1 or (d - g) / 60)
+			L[key] = 0.5 * (L[key] or 0) + 0.5 * ((d == 0 and g == 0) and -0.1 or (d - g) / 60)
 			R.scored = key
 			V.sdealt, V.staken, V.since, V.fired, R.spot = 0, 0, now, nil, nil
 		end
@@ -90932,12 +91103,97 @@ local function hitHideBuild(ctx)
 		-- takes the whole lead back, so there the lead is taken home at once
 		local threat = threatOf(target)
 		local heavy = threat >= HEAVY and not R.kill
+		foeHeals(target, foeHum, now)
+		local mending = not R.kill and (now < (R.healAway or 0) or now - (R.healAt or -9) < HEAL_FLICK)
+		if mending and V ~= nil then
+			V, R.spot, R.poke = nil, nil, nil
+			R.go = math.max(R.go, now)
+		end
+		if gun.reserve > 0 then L.hadMore = true end -- (some guns never have more than what is in them)
+		-- gone, and bullets sent while it is gone never landed on this one: do not waste any more
+		local gone = ((L.farN or 0) >= (melee and FAR_KNIFE or FAR_WASTE) or not melee and not L.farHit and rt < FAR_OPEN) and R.farAt ~= nil and now - R.farAt > FAR_WAIT
+			and not R.fly and not (ahead < 0 and rt > LAST_TRY + 15)
+		if gone and V ~= nil then
+			V, R.spot, R.poke, R.go = nil, nil, nil, now
+		end
 		if reach and V ~= nil then R.visited = true end -- it came to us while we were out
-		if V ~= nil and V.fly then
+		R.club = not melee and reach and holdsClub(target) or nil
+		if R.club then R.kill, R.peek, R.over = nil, nil, nil end -- also one that just stands there
+		if V ~= nil and (V.club == true) ~= (R.club == true) then
+			V, R.spot, R.poke = nil, nil, nil
+			R.go = math.max(R.go, now + (R.club and 0 or REST))
+		end
+		-- One that jumps about shows up with its gun for less than a second, and what hits one of them never hits the
+		-- next (glued to its head: 9 of 9 visits against one, 0 of 7 against another; from high up the other way round).
+		-- So it is remembered which one lands on this one, and a visit that lands nothing goes on with the other at once.
+		local pop = not melee and not burst and reach and L.odd and not R.kill and not R.fly and not R.club and way ~= 3 and not healing(target)
+		local P = L.pop
+		if pop and P == nil then
+			P = { A = 0, B = 0 }
+			L.pop, M.Pop = P, P
+		end
+		local best = pop and (P.A > P.B and "A" or P.B > P.A and "B" or L.glu and "B") or nil
+		if V ~= nil and (V.dodge or V.finish or V.club) then
+			-- (these have rules of their own)
+		elseif pop and V ~= nil then
+			if V.popAt == nil then
+				V.popAt, V.tries = now, 0
+				if best ~= nil and V.stance ~= best then
+					V.stance, V.since, V.opening, R.spot = best, now, nil, nil
+				end
+			end
+			if R.hitAt == now then
+				local st = V.popWas ~= nil and now - V.popAt < 0.15 and V.popWas or V.stance -- (a hit shows a moment after the shot)
+				P[st] = 1
+				V.popHit = now
+				if st ~= V.stance then -- that one did work: back to it
+					V.stance, V.popAt, V.popWas, V.fired, R.spot = st, now, nil, nil, nil
+				end
+			elseif now - math.max(V.popAt, V.popHit or 0) > POP_TRY + (slow and gun.cd or 0) and V.sdealt == 0 or V.popHit ~= nil and now - V.popHit > 0.5 then
+				P[V.stance] = math.max(P[V.stance] - 1, -1)
+				if P.A < 0 and P.B < 0 then P.A, P.B = 0, 0 end
+				V.tries = V.tries + 1
+				if V.tries >= 2 then
+					score()
+					leave()
+				else
+					score()
+					V.popWas = V.stance
+					V.stance, V.popAt, V.popHit = V.stance == "A" and "B" or "A", now, nil
+				end
+			end
+		elseif V ~= nil then
+			V.popAt, V.popWas, V.popHit = nil, nil, nil
+		end
+		if V ~= nil and V.club then
+			local C = L.club
+			if R.hitAt == now then
+				local w = now - V.wayAt < 0.25 and V.prev or V.way -- (a bullet lands a moment after it was sent)
+				C.hits[w] = (C.hits[w] or 0) + 1
+				C.best, C.fails = w, 0
+				V.good = now
+				if w ~= V.way then V.way, V.wayAt, V.prev = w, now, nil end
+			end
+			if V.staken > 0 then
+				C.hurt = C.hurt + 1
+				if C.best == nil then C.i = C.i + 1 end
+				leave()
+				R.go = now + 1
+			elseif gun.ammo == 0 or C.hurt > 0 and ahead > 0 then
+				leave()
+			elseif now - math.max(V.good or 0, V.wayAt) > (V.good and 1 or CLUB_TRY) then
+				C.best = nil
+				C.i = C.i + 1
+				V.next = true
+			end
+		elseif V ~= nil and V.fly then
 			-- it cannot reach us from there: stay on it until the magazine is empty; hurt anyway = only while not ahead
 			if V.staken > 0 then R.flyHurt = true end
 			local quiet = now - math.max(R.hitAt or 0, V.fired or now)
-			if gun.ammo == 0 or not R.fly or V.staken > 0 or R.flyHurt and ahead > 0 or quiet > 1.5 then
+			if R.hitAt ~= nil then L.flyMiss = 0 end
+			local none = R.hitAt == nil and V.fired ~= nil and now - V.fired > FLY_TRY + (slow and gun.cd or 0)
+			if none or R.hitAt == nil and gun.ammo == 0 then L.flyMiss = (L.flyMiss or 0) + 1 end
+			if none or gun.ammo == 0 or not R.fly or V.staken > 0 or R.flyHurt and ahead > 0 or quiet > 1.5 then
 				leave()
 			end
 		elseif V ~= nil and V.finish then
@@ -91012,7 +91268,7 @@ local function hitHideBuild(ctx)
 				V.opening = nil
 				L[key] = L[key] - 0.35
 				V.stance, V.since, V.fired, R.spot = "B", now, nil, nil
-			elseif quiet > patience then
+			elseif quiet > patience and not pop then
 				score()
 				V.switches = V.switches + 1
 				local other = V.stance == "A" and "B" or "A"
@@ -91023,7 +91279,9 @@ local function hitHideBuild(ctx)
 		if V == nil and R.poke ~= nil and now >= R.go then
 			local k, d, g = R.poke, R.poke.foe - foeHp, R.poke.hp - hp
 			R.poke = nil
-			L[k.key] = 0.5 * L[k.key] + 0.5 * ((d <= 0 and g <= 0) and -0.1 or (d - g) / 60)
+			L.noHit = d > 0 and 0 or (L.noHit or 0) + 1
+			if L.noHit >= 4 then L.noPoke = true end -- (visits this short never count for the server against this one)
+			L[k.key] = 0.5 * (L[k.key] or 0) + 0.5 * ((d <= 0 and g <= 0) and -0.1 or (d - g) / 60)
 		end
 
 		-- reloading: the time until the server takes shots again is known for some guns, read off the game for the rest
@@ -91040,7 +91298,77 @@ local function hitHideBuild(ctx)
 		end
 		local start = OPEN - early + (R.hop and 0.2 or R.wait and LATE or 0)
 		local inWindow = protectedFor ~= nil and early > 0 and rt >= protectedFor - early and rt < protectedFor + 0.1
-		if V == nil and not R.watch and now >= R.go and rt >= start and now >= ctx.delayUntil() and ready and (not protected or inWindow) then
+		if H == nil and V == nil and M.AutoHeal and ready and not protected and rt > 1.5 and now - R.hurtAt > 0.5 and (R.healFail or 0) < 2 then
+			local miss = (hum.MaxHealth or 150) - hp
+			if miss >= (R.kill and 75 or HEAL_MISS) or rt >= HEAL_LATE and miss >= 10 then
+				pcall(healStart, R, gun, hum, (rt >= HEAL_END or miss <= 25) and "Quick" or "Long", now)
+				if R == nil then return end -- (taking the Medkit out can wait for the server: the round may be over by now)
+			end
+		end
+		if H ~= nil then
+			hide(root)
+			M.State = "healing"
+			return
+		end
+		if V == nil and (gone or mending) and ready and gun.reserve > 0 and gun.ammo < gun.max * 0.9 and rt > 1.5 then
+			reloadAt, reloadItem = now, gun.id
+			sendReload(gun.id)
+			M.State = "reloading"
+			ready = false
+		end
+		if R.club then
+			local C = L.club
+			if C == nil then
+				C = { i = 1, fails = 0, hurt = 0, hits = {}, shots = {} }
+				L.club, M.Club = C, C
+			end
+			if V == nil and ready and gun.ammo < math.min(8, gun.max) and gun.reserve > 0 then
+				reloadAt, reloadItem = now, gun.id
+				sendReload(gun.id)
+				ready = false
+			end
+			if V == nil and not mending and ready and gun.ammo > 0 and not protected and rt >= OPEN and now >= R.go
+				and now >= (C.rest or 0) and now >= ctx.delayUntil() and not (C.hurt > 0 and ahead > 0) then
+				C.under = buried(foePos, target.Character)
+				C.order = C.under and { 3, 4, 5, 2, 1 } or { 1, 2, 5, 3, 4 }
+				V = { club = true, stance = "G", since = now, dealt = 0, sdealt = 0, staken = 0, switches = 0, next = true }
+				R.opened, R.played = true, true
+				M.Visits = M.Visits + 1
+				R.hitAt = nil
+			end
+			if V ~= nil and V.next then
+				V.next = nil
+				local w = C.best
+				while w == nil and C.i <= #C.order do
+					w = C.order[C.i]
+					if deadly(foePos + CLUB_WAYS[w].off) then w, C.i = nil, C.i + 1 end
+				end
+				if w == nil then -- nothing lands from anywhere: away, and once more after a while
+					C.i, C.fails = 1, C.fails + 1
+					C.rest = now + math.min(20, 5 * C.fails)
+					leave()
+				else
+					V.prev, V.way, V.wayAt, V.good = V.way, w, now, nil
+				end
+			end
+			if V ~= nil then
+				local w = CLUB_WAYS[V.way]
+				glue(root, head)
+				root.CFrame = CFrame.new(park + w.off)
+				if R.stood ~= "G" then R.stood, R.stoodAt = "G", now end
+				M.State, M.Stance = "attacking", "G" .. V.way .. (C.under and "u" or "")
+				if now - V.wayAt >= 0.1 and now - R.stoodAt >= (slow and HOLD or 0) then
+					V.fired = V.fired or now
+					C.shots[V.way] = (C.shots[V.way] or 0) + 1
+					sendShot(gun.id, head, w.near and foePos or nil)
+				end
+			else
+				hide(root)
+				M.State = not ready and "reloading" or rt < OPEN and "getting ready" or ahead > 0 and "ahead, hiding" or "hiding"
+			end
+			return
+		end
+		if V == nil and not gone and not mending and not R.watch and now >= R.go and rt >= start and now >= ctx.delayUntil() and ready and (not protected or inWindow) then
 			R.opened = true
 			local finish = not R.kill and ahead >= FINISH_LEAD and foeHp <= FINISH and R.reachAt ~= nil and now - R.reachAt > 0.15 and now >= (R.finishAt or 0) and threat < hp
 			local need = ahead <= 0 or R.fly and not R.flyHurt or R.kill == true and not ((R.tot or 0) >= SAFE and ahead > 0 and threat >= HEAVY)
@@ -91049,7 +91377,11 @@ local function hitHideBuild(ctx)
 				R.missAt = nil
 			end
 			local low = need and (slow and 1 or gun.max * 0.45) or gun.max
-			if gun.ammo < low and gun.reserve > 0 then
+			if need and ahead == 0 and rt > 3 and not R.kill and not R.fly and L.hadMore and gun.reserve == 0 and gun.ammo <= gun.max then
+				hide(root) -- tied on the last magazine: keep it for when it leads
+				M.State = "tied, hiding"
+				return
+			elseif gun.ammo < low and gun.reserve > 0 then
 				if reloadItem ~= gun.id or now - reloadAt > (READY[gun.name] and math.max(4.5, READY[gun.name] + 1) or 1.5) then
 					reloadAt, reloadItem = now, gun.id
 					sendReload(gun.id)
@@ -91061,7 +91393,7 @@ local function hitHideBuild(ctx)
 				M.Visits = M.Visits + 1
 				R.hitAt = nil
 			elseif finish and gun.ammo > 0 then
-				V = { finish = true, stance = (onMe or R.mv) and "B" or "A", since = now, dealt = 0, sdealt = 0, staken = 0, switches = 0 }
+				V = { finish = true, stance = (onMe or R.mv or best == "B") and "B" or "A", since = now, dealt = 0, sdealt = 0, staken = 0, switches = 0 }
 				M.Visits = M.Visits + 1
 				R.hitAt = nil
 			elseif need and gun.ammo > 0 then
@@ -91078,9 +91410,10 @@ local function hitHideBuild(ctx)
 				if poke and L.glu then stance, worth = "B", opening and 1 or L.B end -- glued to each other neither can hit
 				if way == 3 and not melee then stance, worth = "A", opening and 1 or L.A end
 				if R.kill then stance, worth = R.over and "F" or "A", 1 end
+				if best ~= nil then stance, worth = best, 1 end
 				if R.mv then stance, worth = "B", 1 end
 				if R.stick then stance, worth = "A", 1 end
-				if not opening and ahead == 0 and worth <= 0 and (burst or now < R.go + RETRY) then
+				if not opening and ahead == 0 and worth <= 0 and now < R.go + (burst and (reach and TIE_WAIT or 99) or RETRY) then
 					hide(root) -- tied and nothing is worth it: do not give HP away
 					M.State = "tied, hiding"
 					return
@@ -91096,8 +91429,16 @@ local function hitHideBuild(ctx)
 			if melee and not R.fly then R.act, R.actAt = R.stick and "stabBait" or "stabHop", now end
 			if V.dodge == "hide" then hide(root) else stand(root, V.stance, head, now) end
 			M.State, M.Stance = V.finish and "finishing" or V.dodge ~= nil and "dodging a knife" or "attacking", V.stance
-			if gun.ammo > 0 and not V.dodge and (now - R.stoodAt >= (slow and HOLD or R.peek and 0.1 or 0)) and (not R.mv or now - R.spotAt >= 0.1) then
+			if gun.ammo > 0 and not V.dodge and (now - R.stoodAt >= (slow and HOLD or R.peek and 0.1 or 0)) and (not R.mv or V.stance ~= "B" or now - (R.spotAt or 0) >= 0.1) then
 				V.fired = V.fired or now
+				if R.farAt ~= nil and now - R.farAt > FAR_WAIT then
+					L.farN = (L.farN or 0) + math.min(now - (R.fAt or -9), gun.cd) / gun.cd
+					R.fAt = now
+				end
+				if melee then -- (sent every frame, the server takes one per cooldown)
+					L.kMag = (L.kMag or 0) + math.min(now - (R.kAt or -9), gun.cd) / gun.cd / gun.max
+					R.kAt = now
+				end
 				sendShot(gun.id, head, V.stance == "B" and R.spot.Position or nil)
 			end
 		elseif rt < 3 and (protected or rt < start + 0.05) and not R.opened and now >= ctx.delayUntil() - 0.5 then
@@ -91114,13 +91455,38 @@ local function hitHideBuild(ctx)
 
 	local running, lastErr = false, nil
 	local beat = RunService.Heartbeat:Connect(LPH_NO_VIRTUALIZE(function()
+		pcall(function()
+			local d = ctx.duel()
+			local st = d ~= nil and tostring(d.Data.Status) or nil
+			if st ~= roundSt then
+				-- (loaded in the middle of a round: unknown when it started, so not an opening either)
+				roundAt = st == "RoundStarted" and (roundSt == nil and M.Seen ~= true and os.clock() - 5 or os.clock()) or nil
+				roundSt = st
+			end
+			M.Seen = true
+		end)
 		local on = ctx.active() == true
+		if H ~= nil then
+			local id = getId()
+			setId(8)
+			if not on or roundSt ~= "RoundStarted" then
+				healEnd(false)
+			else
+				local _, hum = body(lp)
+				if not pcall(healStep, os.clock(), hum) then healEnd(false) end
+			end
+			setId(id)
+		end
 		if not on and not running then return end
 		local id = getId()
 		setId(8)
 		if on then
 			running = true
 			local ok, err = pcall(step)
+			if not ok then
+				V = nil -- never stay standing in the open because of an error
+				if R ~= nil then R.spot = nil end
+			end
 			if not ok and lastErr ~= err then
 				lastErr = err
 				M.Error = tostring(err)
