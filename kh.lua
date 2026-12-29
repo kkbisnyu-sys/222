@@ -90577,6 +90577,8 @@ local function hitHideBuild(ctx)
 	local CLUB_GAP = 30
 	local FAR_OPEN = 12        -- s into the round before a bullet is spent on one that is far away (unless that ever hit it)
 	local POP_TRY = 0.35       -- s without a hit before the other stance is tried on one that shows up with its gun (a hit shows after 0.07-0.25)
+	local MINE = 26            -- a mine of theirs this close to the target: do not glue to it (it kills within 12 studs)
+	local MINE_US = 17         -- ... and never stand this close to one
 	local CLUB_TRY = 0.75      -- s an angle gets to land something
 	local CLUB_WAYS = {
 		{ off = Vector3.new(0, CLUB_GAP, 0.05) },
@@ -90588,6 +90590,35 @@ local function hitHideBuild(ctx)
 	local function holdsClub(p)
 		local ok, v = pcall(function() return ctx.fighterOf(p).EquippedItem.Info.Type == "Melee" end)
 		return ok and v == true and not holdsMelee(p)
+	end
+	-- something in its hand that blows up (Subspace Tripmine, Grenade, Satchel, Molotov): next to it we die with it
+	local function blows(p)
+		local ok, v = pcall(function()
+			local info = ctx.fighterOf(p).EquippedItem.Info
+			return info.Class == "Utility" and info.CanEliminate == true
+		end)
+		return ok and v == true
+	end
+	local mines, minesAt = {}, -9
+	local function mineNear(pos, dist, now)
+		if now - minesAt > 0.1 then
+			minesAt = now
+			local list = {}
+			pcall(function()
+				for _, m in game:GetService("CollectionService"):GetTagged("SubspaceTripmine") do
+					local by = Players:GetPlayerByUserId(tonumber(m:GetAttribute("PlacedByUserID")) or 0)
+					if by ~= lp and (by == nil or isEnemy(by)) then
+						local h = m:FindFirstChild("Hitbox")
+						list[#list + 1] = h ~= nil and h.Position or m:GetPivot().Position
+					end
+				end
+			end)
+			mines = list
+		end
+		for _, m in mines do
+			if (m - pos).Magnitude < dist then return true end
+		end
+		return false
 	end
 	-- is there a floor right above it (it sits inside or under the ground)?
 	local function buried(pos, char)
@@ -90790,15 +90821,18 @@ local function hitHideBuild(ctx)
 			else
 				local pos, S, L = root.Position, seenAt[p], scores(p)
 				if S == nil then
-					S = { pos = pos, at = now, since = now }
+					S = { pos = pos, at = now, since = now, move = 0 }
 					seenAt[p] = S
 				end
 				if math.max(math.abs(pos.X), math.abs(pos.Y), math.abs(pos.Z)) > IN_MAP then
 					L.odd = true
 				elseif (pos - S.pos).Magnitude > math.max(40, 400 * (now - S.at)) then
 					L.jumps = (L.jumps or 0) + 1
+					S.far = nil
 					if L.jumps >= 2 then L.odd = true end -- (one alone can be lag)
 				end
+				S.move = S.move + (pos - S.pos).Magnitude
+				if real ~= nil and (pos - real.cf.Position).Magnitude > 30 then S.far = true end -- seen away from us: if it comes near now it walked
 				S.pos, S.at = pos, now
 			end
 		end
@@ -90902,6 +90936,7 @@ local function hitHideBuild(ctx)
 				R.t0, R.go, R.opened, R.played, R.lateIn = roundAt, now + REST, true, true, true
 			end
 			for _, L in memory do -- every round is a new chance, a smaller one when the last ones gave nothing
+				if L.wk then L.wk.i, L.wk.hurt, L.wk.fails, L.wk.rest = 1, 0, 0, nil end
 				if L.kMag then L.kMag = math.min(L.kMag, DUD - 1) end
 				if L.flyMiss then L.flyMiss = math.min(L.flyMiss, FLY_MISS - 1) end
 				if L.farN and L.farN > FAR_WASTE then L.farN = L.farN >= FAR_KNIFE and FAR_KNIFE - 5 or FAR_WASTE - 5 end
@@ -90969,6 +91004,13 @@ local function hitHideBuild(ctx)
 		-- a melee holder that stays on us without a break (not one that pops in, stabs and goes): moving away does not
 		-- help, but two bodies glued to each other cannot hurt one another, so let it swing at nothing first
 		local melee = holdsMelee(target)
+		-- somebody who walks and could kill us next to it: from CLUB_GAP away nothing of that reaches us, so it is shot
+		-- from there until it is dead, also while we lead. (Hurt by its melee weapon out there = it does not just walk.)
+		local S = seenAt[target]
+		if R.wclub and melee and R.hurtAt == now and V ~= nil and V.club then L.kw = true end
+		R.wclub = not L.kw and S ~= nil and allWalk(now)
+			and (melee and (now - S.since >= 1 and S.move >= 10 or now - S.since >= 2.5) or not melee and blows(target) or mineNear(foePos, MINE, now)) or nil
+		if R.wclub then melee = false end
 		if melee then
 			local ok, cd = pcall(function() return ctx.fighterOf(target).EquippedItem._attack_cooldown end)
 			if ok and type(cd) == "number" and cd ~= R.cd then
@@ -91055,7 +91097,8 @@ local function hitHideBuild(ctx)
 		if rt > 0.7 and not protected then
 			if (foePos - real.cf.Position).Magnitude < 10 then
 				R.gluN = (R.gluN or 0) + 1
-				if R.gluN >= 8 then L.glu, L.flw = true, nil end
+				local S = seenAt[target]
+				if R.gluN >= 8 and (S == nil or not S.far or L.odd) then L.glu, L.flw = true, nil end
 			else
 				R.gluN = 0
 				if R.spot ~= nil and now - (R.spotAt or 0) > 0.08 and (foePos - R.spot.Position).Magnitude < 25 then
@@ -91079,7 +91122,7 @@ local function hitHideBuild(ctx)
 		if R.late or way == 2 and not melee and not burst and not L.glu then R.mv = true end
 		local poke = not melee and not R.late and not L.noPoke and (way == 4 or burst and way <= 2)
 		if poke and not R.opened and protectedFor ~= nil then early = EARLY end
-		M.Mode = (R.kill and (R.over and "walks-over " or R.peek and "walks-peek " or "walks ") or "") .. (melee and ("knife " .. (R.fly and "fly" or R.watch and "watch" or R.stick and "bait" or "hop") .. " " .. (L.stabBait or 0) .. "/" .. (L.stabHop or 0) .. " ") or "") .. "way" .. way .. (burst and " burst" or "") .. (poke and " poke" or "") .. (R.late and " late" or "") .. (L.glu and " glued" or "") .. (L.flw and " follows" or "")
+		M.Mode = (R.kill and (R.over and "walks-over " or R.peek and "walks-peek " or "walks ") or "") .. (melee and ("knife " .. (R.fly and "fly" or R.watch and "watch" or R.stick and "bait" or "hop") .. " " .. (L.stabBait or 0) .. "/" .. (L.stabHop or 0) .. " ") or "") .. (R.wclub and "walks-away " or "") .. "way" .. way .. (burst and " burst" or "") .. (poke and " poke" or "") .. (R.late and " late" or "") .. (L.glu and " glued" or "") .. (L.flw and " follows" or "")
 
 		-- how good was this stance: HP dealt minus HP taken, nothing at all = slightly bad
 		local function score()
@@ -91117,9 +91160,9 @@ local function hitHideBuild(ctx)
 			V, R.spot, R.poke, R.go = nil, nil, nil, now
 		end
 		if reach and V ~= nil then R.visited = true end -- it came to us while we were out
-		R.club = not melee and reach and holdsClub(target) or nil
+		R.club = not melee and reach and (R.wclub or holdsClub(target)) or nil
 		if R.club then R.kill, R.peek, R.over = nil, nil, nil end -- also one that just stands there
-		if V ~= nil and (V.club == true) ~= (R.club == true) then
+		if V ~= nil and ((V.club == true) ~= (R.club == true) or V.club and V.wk ~= R.wclub) then
 			V, R.spot, R.poke = nil, nil, nil
 			R.go = math.max(R.go, now + (R.club and 0 or REST))
 		end
@@ -91166,7 +91209,7 @@ local function hitHideBuild(ctx)
 			V.popAt, V.popWas, V.popHit = nil, nil, nil
 		end
 		if V ~= nil and V.club then
-			local C = L.club
+			local C = L[V.wk and "wk" or "club"]
 			if R.hitAt == now then
 				local w = now - V.wayAt < 0.25 and V.prev or V.way -- (a bullet lands a moment after it was sent)
 				C.hits[w] = (C.hits[w] or 0) + 1
@@ -91174,12 +91217,14 @@ local function hitHideBuild(ctx)
 				V.good = now
 				if w ~= V.way then V.way, V.wayAt, V.prev = w, now, nil end
 			end
-			if V.staken > 0 then
+			if V.wk and mineNear(foePos + CLUB_WAYS[V.way or 1].off, MINE_US, now) then
+				C.best, C.i, V.next = nil, C.i % #CLUB_WAYS + 1, true
+			elseif V.staken > 0 and not (V.wk and (R.tot or 0) < SAFE) then
 				C.hurt = C.hurt + 1
 				if C.best == nil then C.i = C.i + 1 end
 				leave()
 				R.go = now + 1
-			elseif gun.ammo == 0 or C.hurt > 0 and ahead > 0 then
+			elseif gun.ammo == 0 or C.hurt > 0 and ahead > 0 and not (V.wk and hp > 50 and threat < HEAVY) then
 				leave()
 			elseif now - math.max(V.good or 0, V.wayAt) > (V.good and 1 or CLUB_TRY) then
 				C.best = nil
@@ -91317,10 +91362,11 @@ local function hitHideBuild(ctx)
 			ready = false
 		end
 		if R.club then
-			local C = L.club
+			local kind = R.wclub and "wk" or "club"
+			local C = L[kind]
 			if C == nil then
 				C = { i = 1, fails = 0, hurt = 0, hits = {}, shots = {} }
-				L.club, M.Club = C, C
+				L[kind], M.Club = C, C
 			end
 			if V == nil and ready and gun.ammo < math.min(8, gun.max) and gun.reserve > 0 then
 				reloadAt, reloadItem = now, gun.id
@@ -91328,10 +91374,10 @@ local function hitHideBuild(ctx)
 				ready = false
 			end
 			if V == nil and not mending and ready and gun.ammo > 0 and not protected and rt >= OPEN and now >= R.go
-				and now >= (C.rest or 0) and now >= ctx.delayUntil() and not (C.hurt > 0 and ahead > 0) then
+				and now >= (C.rest or 0) and now >= ctx.delayUntil() and not (C.hurt > 0 and ahead > 0 and not (R.wclub and hp > 50 and threat < HEAVY)) then
 				C.under = buried(foePos, target.Character)
 				C.order = C.under and { 3, 4, 5, 2, 1 } or { 1, 2, 5, 3, 4 }
-				V = { club = true, stance = "G", since = now, dealt = 0, sdealt = 0, staken = 0, switches = 0, next = true }
+				V = { club = true, wk = R.wclub, stance = "G", since = now, dealt = 0, sdealt = 0, staken = 0, switches = 0, next = true }
 				R.opened, R.played = true, true
 				M.Visits = M.Visits + 1
 				R.hitAt = nil
@@ -91341,7 +91387,7 @@ local function hitHideBuild(ctx)
 				local w = C.best
 				while w == nil and C.i <= #C.order do
 					w = C.order[C.i]
-					if deadly(foePos + CLUB_WAYS[w].off) then w, C.i = nil, C.i + 1 end
+					if deadly(foePos + CLUB_WAYS[w].off) or V.wk and mineNear(foePos + CLUB_WAYS[w].off, MINE_US, now) then w, C.i = nil, C.i + 1 end
 				end
 				if w == nil then -- nothing lands from anywhere: away, and once more after a while
 					C.i, C.fails = 1, C.fails + 1
