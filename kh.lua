@@ -90377,6 +90377,8 @@ local function hitHideBuild(ctx)
 	local REST = 0.35          -- s between two visits
 	-- against a melee weapon (knife), measured in the private server 2026-12-27, Assault Rifle:
 	local MOVE = 0.2           -- one that stabs and goes: take another spot this often while shooting (5:0)
+	local KN_TRY = 0.4         -- s out there against a knife that is nowhere to be seen: it only gets us stabbed (public matches: 2 deaths
+	local KN_MAX = 3           -- in 18 s, 1 of 213 bullets hit) ... after this many of those only while it is in the map
 	local SWING_OUT = 0.28     -- one that stays on us: step out this long after its swing ...
 	local SWING_BACK = 0.68    -- ... and be glued to it again from here on, before the next swing (5:0)
 	-- somebody with a melee weapon who flies or hangs far above the map without a break: a melee weapon only reaches about
@@ -90576,9 +90578,13 @@ local function hitHideBuild(ctx)
 	-- angle after the other; `near` = the muzzle in the packet right at its body, else the one of stance A
 	local CLUB_GAP = 30
 	local FAR_OPEN = 12        -- s into the round before a bullet is spent on one that is far away (unless that ever hit it)
+	local SG_WAIT = 15         -- s one holds a shotgun far away without ever having been hit on the head = played the old way
+	local SG_MISS = 2          -- visits to the head of a shotgun that gave nothing (one that cost us a full hit = all of them)
 	local POP_TRY = 0.35       -- s without a hit before the other stance is tried on one that shows up with its gun (a hit shows after 0.07-0.25)
 	local MINE = 26            -- a mine of theirs this close to the target: do not glue to it (it kills within 12 studs)
 	local MINE_US = 17         -- ... and never stand this close to one
+	local SG_GAP = 44          -- this far from one that walks with a shotgun when a roof is in between: its pellets are spread
+	--                            and at their weakest (from 40 on), and a muzzle put right at its body still counts (up to 47)
 	local CLUB_TRY = 0.75      -- s an angle gets to land something
 	local CLUB_WAYS = {
 		{ off = Vector3.new(0, CLUB_GAP, 0.05) },
@@ -90973,7 +90979,7 @@ local function hitHideBuild(ctx)
 			R.hitAt = now
 			L.noHit = 0
 			if R.farAt ~= nil and now - R.farAt > FAR_WAIT and now - (R.healAt or -9) > 1.5 then L.farN, L.farHit = 0, true end -- it can be hit out there
-			if holdsMelee(target) then L.kMag = 0 end
+			if holdsMelee(target) then L.kMag, L.knSeen = 0, (L.knSeen or 0) + 1 end -- it can be hit while it holds its knife
 			if V ~= nil then
 				V.dealt, V.sdealt = V.dealt + d, V.sdealt + d
 			elseif R.scored ~= nil then
@@ -91009,7 +91015,8 @@ local function hitHideBuild(ctx)
 		local S = seenAt[target]
 		if R.wclub and melee and R.hurtAt == now and V ~= nil and V.club then L.kw = true end
 		R.wclub = not L.kw and S ~= nil and allWalk(now)
-			and (melee and (now - S.since >= 1 and S.move >= 10 or now - S.since >= 2.5) or not melee and blows(target) or mineNear(foePos, MINE, now)) or nil
+			and (melee and (now - S.since >= 1 and S.move >= 10 or now - S.since >= 2.5) or not melee and blows(target) or mineNear(foePos, MINE, now) or burstOf(target) and R.roofAt ~= nil and now - R.roofAt < 6 and (L.wk == nil or L.wk.fails == 0)) or nil
+		R.gap = R.wclub and burstOf(target) and SG_GAP / CLUB_GAP or 1
 		if R.wclub then melee = false end
 		if melee then
 			local ok, cd = pcall(function() return ctx.fighterOf(target).EquippedItem._attack_cooldown end)
@@ -91112,9 +91119,41 @@ local function hitHideBuild(ctx)
 		R.peek = R.kill and (threatOf(target) >= HEAVY or (R.tot or 0) >= SAFE and hp <= foeHp) or nil
 		R.over = R.kill and burst and now - (R.roofAt or -9) > 2 and (R.tot or 0) < 100 and OVER or nil
 		if R.over then R.peek = nil end
+		if R.kill and burst and not R.over and (L.wk == nil or L.wk.fails == 0) then R.kill, R.peek = nil, nil end -- never on the head of a shotgun
 		if R.kill then burst, way = false, 1 end
 		-- a burst gun that is not glued to us: showing up for a moment only ends tied, so shoot it from changing spots from the
 		-- start (private server 2026-12-28, Assault Rifle against the UE Shotgun: 5:0, 4:1 when it reads our HP)
+		-- ... but the ones met in public matches (a knife, then suddenly a Shotgun) are the other way round: from high up 1
+		-- hit for 2 x 120 taken, on the head 19 hits for one. So the head first, for as long as that works on this one.
+		local sgHead = burst and L.odd and (R.gluN or 0) < 8 and (L.sgMiss or 0) < SG_MISS or nil
+		local tot = R.tot or 0
+		local inMap = math.max(math.abs(foePos.X), math.abs(foePos.Y), math.abs(foePos.Z)) < IN_MAP
+		if sgHead and not inMap and rt > OPEN and (L.sgHits or 0) == 0 then
+			L.sgWait = (L.sgWait or 0) + math.min(now - (R.sgSeen or now), 0.1)
+			if L.sgWait > SG_WAIT then L.sgMiss, sgHead = SG_MISS, nil end
+		end
+		R.sgSeen = now
+		if sgHead and not inMap and ahead < 0 and rt > LAST_TRY then sgHead = nil end
+		if R.sgHeadAt ~= nil and now - R.sgHeadAt < 0.5 and tot - (R.sgTot or tot) >= 60 then
+			L.sgMiss = (L.sgMiss or 0) + ((L.sgHits or 0) >= 6 and 1 or SG_MISS) -- (one full hit, seen a moment late)
+			L.sgHits = 0
+			sgHead = nil
+		end
+		R.sgTot = tot
+		if V ~= nil and V.sgHead then
+			R.sgHeadAt = now
+			if R.hitAt == now then V.sgHit, L.sgHits = true, (L.sgHits or 0) + 1 end
+			if not inMap or not sgHead then
+				if sgHead and not V.sgHit and V.fired ~= nil and now - V.fired > 0.1 then L.sgMiss = (L.sgMiss or 0) + ((L.sgHits or 0) >= 3 and 0 or 0.25) end -- gone before anything landed
+				V, R.spot, R.go = nil, nil, now + REST
+			elseif not V.sgHit and V.fired ~= nil and now - V.fired > POP_TRY + (gun.cd >= 0.3 and gun.cd or 0) then
+				L.sgMiss = (L.sgMiss or 0) + ((L.sgHits or 0) >= 3 and 0.25 or 1)
+				V, R.spot, R.go = nil, nil, now + REST
+			end
+		elseif sgHead and V ~= nil and V.stance ~= "A" and not V.club then
+			V, R.spot, R.go = nil, nil, now -- it has just pulled it out: away from up there
+		end
+		if sgHead then burst = false end
 		R.hop = burst and not L.glu or nil
 		R.late = R.hop ~= nil
 		if R.hop then early = 0 end
@@ -91169,7 +91208,7 @@ local function hitHideBuild(ctx)
 		-- One that jumps about shows up with its gun for less than a second, and what hits one of them never hits the
 		-- next (glued to its head: 9 of 9 visits against one, 0 of 7 against another; from high up the other way round).
 		-- So it is remembered which one lands on this one, and a visit that lands nothing goes on with the other at once.
-		local pop = not melee and not burst and reach and L.odd and not R.kill and not R.fly and not R.club and way ~= 3 and not healing(target)
+		local pop = not melee and not burst and not sgHead and reach and L.odd and not R.kill and not R.fly and not R.club and way ~= 3 and not healing(target)
 		local P = L.pop
 		if pop and P == nil then
 			P = { A = 0, B = 0 }
@@ -91217,7 +91256,7 @@ local function hitHideBuild(ctx)
 				V.good = now
 				if w ~= V.way then V.way, V.wayAt, V.prev = w, now, nil end
 			end
-			if V.wk and mineNear(foePos + CLUB_WAYS[V.way or 1].off, MINE_US, now) then
+			if V.wk and mineNear(foePos + CLUB_WAYS[V.way or 1].off * R.gap, MINE_US, now) then
 				C.best, C.i, V.next = nil, C.i % #CLUB_WAYS + 1, true
 			elseif V.staken > 0 and not (V.wk and (R.tot or 0) < SAFE) then
 				C.hurt = C.hurt + 1
@@ -91273,6 +91312,10 @@ local function hitHideBuild(ctx)
 				leave()
 			end
 			end
+		elseif V ~= nil and R.mv and melee and not reach and (L.knSeen or 0) < 2 and now - math.max(V.since, R.hitAt or 0, R.hereEnd or 0) > KN_TRY then
+			L.knMiss = (L.knMiss or 0) + 1
+			score()
+			leave()
 		elseif V ~= nil and R.mv then
 			if gun.ammo == 0 or ahead > 0 or V.staken >= 40 and V.staken > V.sdealt then
 				score()
@@ -91376,7 +91419,7 @@ local function hitHideBuild(ctx)
 			if V == nil and not mending and ready and gun.ammo > 0 and not protected and rt >= OPEN and now >= R.go
 				and now >= (C.rest or 0) and now >= ctx.delayUntil() and not (C.hurt > 0 and ahead > 0 and not (R.wclub and hp > 50 and threat < HEAVY)) then
 				C.under = buried(foePos, target.Character)
-				C.order = C.under and { 3, 4, 5, 2, 1 } or { 1, 2, 5, 3, 4 }
+				C.order = R.gap > 1 and { 2, 5, 3 } or C.under and { 3, 4, 5, 2, 1 } or { 1, 2, 5, 3, 4 }
 				V = { club = true, wk = R.wclub, stance = "G", since = now, dealt = 0, sdealt = 0, staken = 0, switches = 0, next = true }
 				R.opened, R.played = true, true
 				M.Visits = M.Visits + 1
@@ -91387,7 +91430,7 @@ local function hitHideBuild(ctx)
 				local w = C.best
 				while w == nil and C.i <= #C.order do
 					w = C.order[C.i]
-					if deadly(foePos + CLUB_WAYS[w].off) or V.wk and mineNear(foePos + CLUB_WAYS[w].off, MINE_US, now) then w, C.i = nil, C.i + 1 end
+					if deadly(foePos + CLUB_WAYS[w].off * R.gap) or V.wk and mineNear(foePos + CLUB_WAYS[w].off * R.gap, MINE_US, now) then w, C.i = nil, C.i + 1 end
 				end
 				if w == nil then -- nothing lands from anywhere: away, and once more after a while
 					C.i, C.fails = 1, C.fails + 1
@@ -91400,7 +91443,7 @@ local function hitHideBuild(ctx)
 			if V ~= nil then
 				local w = CLUB_WAYS[V.way]
 				glue(root, head)
-				root.CFrame = CFrame.new(park + w.off)
+				root.CFrame = CFrame.new(park + w.off * (V.wk and R.gap or 1))
 				if R.stood ~= "G" then R.stood, R.stoodAt = "G", now end
 				M.State, M.Stance = "attacking", "G" .. V.way .. (C.under and "u" or "")
 				if now - V.wayAt >= 0.1 and now - R.stoodAt >= (slow and HOLD or 0) then
@@ -91414,7 +91457,7 @@ local function hitHideBuild(ctx)
 			end
 			return
 		end
-		if V == nil and not gone and not mending and not R.watch and now >= R.go and rt >= start and now >= ctx.delayUntil() and ready and (not protected or inWindow) then
+		if V == nil and not (melee and R.mv and not reach and (L.knMiss or 0) >= KN_MAX and (L.knSeen or 0) < 2 and not (ahead < 0 and rt > LAST_TRY)) and not gone and not (sgHead and not reach) and not mending and not R.watch and now >= R.go and rt >= start and now >= ctx.delayUntil() and ready and (not protected or inWindow) then
 			R.opened = true
 			local finish = not R.kill and ahead >= FINISH_LEAD and foeHp <= FINISH and R.reachAt ~= nil and now - R.reachAt > 0.15 and now >= (R.finishAt or 0) and threat < hp
 			local need = ahead <= 0 or R.fly and not R.flyHurt or R.kill == true and not ((R.tot or 0) >= SAFE and ahead > 0 and threat >= HEAVY)
@@ -91458,13 +91501,14 @@ local function hitHideBuild(ctx)
 				if R.kill then stance, worth = R.over and "F" or "A", 1 end
 				if best ~= nil then stance, worth = best, 1 end
 				if R.mv then stance, worth = "B", 1 end
+				if sgHead then stance, worth = "A", 1 end
 				if R.stick then stance, worth = "A", 1 end
 				if not opening and ahead == 0 and worth <= 0 and now < R.go + (burst and (reach and TIE_WAIT or 99) or RETRY) then
 					hide(root) -- tied and nothing is worth it: do not give HP away
 					M.State = "tied, hiding"
 					return
 				end
-				V = { opening = opening, stance = stance, since = now, hp0 = hp, foe0 = foeHp, dealt = 0, sdealt = 0, staken = 0, switches = 0 }
+				V = { opening = opening, stance = stance, sgHead = sgHead, since = now, hp0 = hp, foe0 = foeHp, dealt = 0, sdealt = 0, staken = 0, switches = 0 }
 				if R.stick then V.dodge = "glue" end
 				M.Visits = M.Visits + 1
 				R.hitAt = nil
