@@ -79062,10 +79062,13 @@ do
 
 
 
+
+
 local recorderBuild = LPH_NO_VIRTUALIZE(function(ctx)
 local P, RS = game:GetService("Players"), game:GetService("RunService")
 local lp = P.LocalPlayer
 local DIR = "LxY_records"
+local TAIL = 0.6 
 local FLUSH = 2
 local M = { State = "off", File = nil, Error = nil, Bytes = 0, Matches = 0 }
 local rec, real = nil, nil
@@ -79122,6 +79125,11 @@ rec = nil
 end
 real = nil
 end
+local function card()
+local ok, text, label = pcall(ctx.card)
+if ok then return text, label end
+return nil
+end
 local function enemies()
 local env, team, list = lp:GetAttribute("EnvironmentID"), lp:GetAttribute("TeamID"), {}
 if env == nil then return list end
@@ -79149,7 +79157,7 @@ for _, p in foes do ids[#ids + 1] = "p" .. p.UserId % 10000 end
 table.sort(ids)
 rec = { duel = d, buf = {}, last = {}, flushAt = now, file = DIR .. "/" .. os.date("%Y%m%d_%H%M%S") .. "_" .. table.concat(ids, "_") .. ".txt" }
 M.File, M.Bytes, M.Matches = rec.file, 0, M.Matches + 1
-out(string.format("# LxY recorder 1 | ROKE %s | me p%d | %s", tostring(ctx.version()), lp.UserId % 10000, os.date("%Y-%m-%d %H:%M:%S")))
+out(string.format("# LxY recorder 2 | ROKE %s | me p%d | %s", tostring(ctx.version()), lp.UserId % 10000, os.date("%Y-%m-%d %H:%M:%S")))
 end
 local style, on = tostring(ctx.style()), ctx.on() == true
 if style ~= rec.style or on ~= rec.on then
@@ -79159,11 +79167,27 @@ end
 if st ~= rec.st then
 rec.st = st
 out(string.format("E ROUND %s %s T%s", st, scores(d), tostring(try(function() return string.byte(tostring(lp:GetAttribute("TeamID"))) end, "?"))))
-rec.last = {}
-rec.rt = st == "RoundStarted" and now or nil
+if st == "RoundStarted" then
+rec.last, rec.rt, rec.t0, rec.tail, rec.card = {}, now, now, nil, nil
+rec.oldCard = select(2, card()) 
+elseif rec.rt ~= nil then
+rec.tail, rec.rt = now + TAIL, nil
+out(string.format("T END %.3f %s", now - rec.t0, st))
 end
-if rec.rt == nil then return end
-local t = now - rec.rt
+end
+if rec.tail ~= nil and now > rec.tail then
+rec.tail, rec.last = nil, {}
+end
+if rec.tail ~= nil and rec.card == nil then 
+local text, label = card()
+if text ~= nil and label ~= rec.oldCard then
+rec.card = text
+out(string.format("T CARD %.3f %s", now - rec.t0, text))
+end
+end
+if rec.rt == nil and rec.tail == nil then return end
+local pre = rec.tail ~= nil and "T " or "" 
+local t = now - rec.t0
 local char = lp.Character
 local mroot = char and char:FindFirstChild("HumanoidRootPart")
 local srv = mroot and mroot.Position or Vector3.zero
@@ -79193,12 +79217,12 @@ local am = it and try(function() return it.Data.Ammo end, -1) or -1
 local cd = it and try(function() return it._attack_cooldown - tick() end, 0) or 0
 local dr, ds = real and (pos - real).Magnitude or -1, (pos - srv).Magnitude
 local function ev(name, more)
-out(string.format("E %s %.3f p%d %s dr%.1f ds%.1f %s/%s [%s %s s%s] %s yaw%s%s", name, t, id, far and "FAR" or "NEAR", dr, ds, mw, w,
+out(pre .. string.format("E %s %.3f p%d %s dr%.1f ds%.1f %s/%s [%s %s s%s] %s yaw%s%s", name, t, id, far and "FAR" or "NEAR", dr, ds, mw, w,
 tostring(roke.State), tostring(roke.Stance), tostring(roke.Shots), on and "ON" or "OFF", yaw, more or ""))
 end
 if L.hp ~= nil then
 if hp < L.hp - 0.5 then ev("HIT", string.format(" %d->%d", L.hp, hp)) elseif hp > L.hp + 0.5 then ev("HEAL", string.format(" %d->%d", L.hp, hp)) end
-if mh < L.mh - 0.5 then ev("HURT", string.format(" %d->%d", L.mh, mh)) end
+if mh >= 0 and mh < L.mh - 0.5 then ev("HURT", string.format(" %d->%d", L.mh, mh)) end
 if w ~= L.w then ev("WPN", " " .. L.w .. "->" .. w) elseif am < L.am and L.am > 0 then ev("FIRE", " " .. L.am .. "->" .. am) end
 if far ~= L.far then ev(far and "FAR" or "NEAR") end
 if cd > L.cd + 0.3 then ev("SWING", string.format(" cd%.2f", cd)) end
@@ -79208,12 +79232,30 @@ if not far or now - (L.at or 0) >= 0.1 then
 L.at = now
 local k = cf.LookVector
 local data = f and try(function() return f.Entity.Data end) or {}
-out(string.format("F %.3f p%d|%.4g %.4g %.4g|%.2f %.2f %.2f|%.1f|%.1f|%s|%s %s %.2f %s %s|%d %d|%s %s|%s/%s/%s/%s|%s|%d %d|yaw%s", t, id, pos.X, pos.Y, pos.Z, k.X, k.Y, k.Z,
+out(pre .. string.format("F %.3f p%d|%.4g %.4g %.4g|%.2f %.2f %.2f|%.1f|%.1f|%s|%s %s %.2f %s %s|%d %d|%s %s|%s/%s/%s/%s|%s|%d %d|yaw%s", t, id, pos.X, pos.Y, pos.Z, k.X, k.Y, k.Z,
 dr, ds, big(srv) > 1e6 and "meFAR" or "meOUT", w, tostring(am), cd, try(function() return data.IsInvincible end, false) and "inv" or "-", try(function() return data.IsCrouching end, false) and "cr" or "-",
 hp, mh, mw, tostring(ma), tostring(roke.State), tostring(roke.Stance), tostring(roke.Mode), tostring(roke.Shots), on and "ON" or "OFF", ping, fps, yaw))
 end
 end
 end
+end
+
+local function killed(by, weapon)
+if rec == nil or rec.t0 == nil then return end
+local char = lp.Character
+local root = char and char:FindFirstChild("HumanoidRootPart")
+local pos = root and root.Position or Vector3.zero
+local hp = try(function() return char:FindFirstChildOfClass("Humanoid").Health end, -1)
+local who, shown, far = "?", "?", -1
+if by == nil or by == lp then
+who = "self"
+elseif typeof(by) == "Instance" and by:IsA("Player") then
+who = "p" .. by.UserId % 10000
+shown = try(function() return ctx.fighterOf(by).EquippedItem.Name end, "?")
+far = try(function() return (by.Character.HumanoidRootPart.Position - pos).Magnitude end, -1)
+end
+out(string.format("T KILL %.3f by %s with %s | shows %s hp%d ds%.1f me %.4g %.4g %.4g", os.clock() - rec.t0, who, tostring(weapon), shown, hp, far, pos.X, pos.Y, pos.Z))
+rec.card = rec.card or ""
 end
 local conns = {}
 conns[1] = RS.RenderStepped:Connect(function()
@@ -79254,6 +79296,11 @@ end
 end
 if rec ~= nil and now - rec.flushAt > FLUSH then flush() end
 end)
+local okKill, kill = pcall(ctx.onKilled, function(...)
+local ok, e = pcall(killed, ...)
+if not ok then fail(e) end
+end)
+if okKill then conns[3] = kill else fail(kill) end
 function M.Destroy()
 pcall(stop)
 for _, c in conns do pcall(function() c:Disconnect() end) end
@@ -79270,6 +79317,26 @@ roke = function() return tbl17.cache.HITHIDE and tbl17.cache.HITHIDE.c end,
 version = function() return tbl17.cache.HITHIDE and tbl17.cache.HITHIDE.c.Version end,
 fighterOf = function(player) return tbl17.aS().FighterController._player_to_fighter[player] end,
 duel = function() return K.Controller("DuelController").CurrentObject end,
+
+onKilled = function(callback)
+return game:GetService("ReplicatedStorage").Remotes.Misc.Functions.OnClientEvent:Connect(function(name, by, _, _, weapon)
+local ok, plain = pcall(function() return tbl17.aS().EnumLibrary:FromEnum(name) end)
+if ok and plain == "EliminatedEffect" or name == "EliminatedEffect" then callback(by, weapon) end
+end)
+end,
+card = function()
+local holder = K.EliminatedCards
+if holder == nil or not holder:IsDescendantOf(game) then
+if os.clock() < (K.EliminatedCardsAt or 0) then return nil end
+K.EliminatedCardsAt = os.clock() + 5
+local gui = game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerGui")
+holder = gui and gui:FindFirstChild("EliminatedEffect", true)
+K.EliminatedCards = holder
+end
+local label = holder and holder:FindFirstChild("Description", true)
+if label == nil then return nil end
+return label.Text, label
+end,
 io = function(job)
 local back = K.identity(8)
 local ok, e = pcall(job)
