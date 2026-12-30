@@ -77735,9 +77735,16 @@ local MINE_US = 17
 local SG_GAP = 44          
 
 local DOME_T, DOME_R = 12, 25 
+
+
+
 local FEAR_OUT = 0.22      
-local FEAR_AFTER = 0.12    
+local FEAR_MAX = 0.5       
+local FEAR_GAP = 0.24      
+local FEAR_SEEN = 3        
 local WK_TRY = 0.45        
+local SWING_HIDE = 0.4    
+local SWING_PRE, SWING_LATE = 0.2, 0.3 
 local CLUB_TRY = 0.75      
 local CLUB_WAYS = {
 { off = Vector3.new(0, CLUB_GAP, 0.05) },
@@ -77831,7 +77838,7 @@ local ok, v = pcall(function() return ctx.fighter().EquippedItem.Name == "Medkit
 return ok and v == true
 end
 
-M.Version = "v37"
+M.Version = "v38"
 M.AutoHeal, M.Heals = true, 0
 local HEAL_MISS = 45       
 local HEAL_LATE = 60       
@@ -78189,10 +78196,40 @@ pcall(function()
 local item = ctx.fighterOf(target).EquippedItem
 itemName, itemAmmo = item.Name, tonumber(item.Data.Ammo)
 end)
-if itemName == R.foeItem and itemAmmo ~= nil and R.foeAmmo ~= nil and itemAmmo < R.foeAmmo then R.foeShot = now end
+if itemName ~= R.foeItem then
+R.foeShot = nil
+elseif itemAmmo ~= nil and R.foeAmmo ~= nil and itemAmmo < R.foeAmmo then
+if fear and R.foeShot ~= nil and now - R.foeShot > 0.1 and now - R.foeShot < 1.5 then
+L.gaps = L.gaps or {}
+local g = L.gaps[itemName] or {}
+L.gaps[itemName] = g
+table.insert(g, now - R.foeShot)
+if #g > 5 then table.remove(g, 1) end
+end
+R.foeShot = now
+end
+local foePer = nil 
+if fear then
+local paper = 0.7
+pcall(function() paper = tonumber(ctx.fighterOf(target).EquippedItem.Info.ShootCooldown) or paper end)
+foePer = paper / 2
+local g = L.gaps and L.gaps[itemName]
+if g ~= nil and #g > 0 then
+local low = math.min(table.unpack(g))
+foePer = #g >= FEAR_SEEN and math.min(low, paper) or math.min(low, foePer)
+end
+end
 if itemName ~= "Holodome" and R.foeItem == "Holodome" and now - (R.domeHeld or now) > 0.25 then R.domeAt, R.domePos = now, foeRoot.Position end
 if itemName == "Holodome" then R.domeHeld = R.domeHeld or now else R.domeHeld = nil end
+do 
+local ok, cd = pcall(function() return ctx.fighterOf(target).EquippedItem._attack_cooldown end)
+cd = ok and tonumber(cd) or nil
+if itemName == R.foeItem and cd ~= nil and R.outCd ~= nil and cd > R.outCd and cd > tick() + 0.2 and cd < tick() + 5 then R.outSwing, R.outLen = now, cd - tick() end
+R.outCd = cd
+end
 R.foeItem, R.foeAmmo = itemName, itemAmmo
+
+local nextUp = R.outSwing ~= nil and (R.outLen or 0) >= 0.9 and now - R.outSwing > R.outLen - SWING_PRE and now - R.outSwing < R.outLen + SWING_LATE
 
 
 local S = seenAt[target]
@@ -78424,11 +78461,13 @@ local function leave()
 V, R.spot = nil, nil
 R.go = now + REST
 end
-if fear and V ~= nil and not V.club and not V.finish and gun.cd < 0.3 and now - V.since >= FEAR_OUT then
+local quiet = R.foeShot == nil or foePer == nil or now - R.foeShot > math.max(1, foePer * 2) 
+if fear and V ~= nil and not V.club and not V.finish and gun.cd < 0.3
+and now - V.since >= (quiet and FEAR_OUT or math.clamp(R.foeShot + foePer - FEAR_GAP - V.since, FEAR_OUT, FEAR_MAX)) then
 score()
 leave()
 end
-local fearWait = fear and gun.cd < 0.3 and (R.foeShot ~= nil and now - R.foeShot > FEAR_AFTER and now - R.foeShot < 1 or R.foeShot == nil and rt < 1.3) or nil
+local fearWait = fear and gun.cd < 0.3 and (R.foeShot ~= nil and not quiet and foePer >= FEAR_OUT + FEAR_GAP + 0.03 and now - R.foeShot > foePer - FEAR_GAP - FEAR_OUT or R.foeShot == nil and rt < 1.3) or nil
 local slow = gun.cd >= 0.3
 local patience = slow and math.max(0.5, gun.cd + 0.35) or 0.5 
 
@@ -78518,12 +78557,19 @@ local C = L[V.wk and "wk" or "club"]
 if R.hitAt == now then
 local w = now - V.wayAt < 0.08 and V.prev or V.way 
 C.hits[w] = (C.hits[w] or 0) + 1
-C.best, C.fails = w, 0
+C.best, C.fails, C.spent = w, 0, nil
 V.good = now
 if w ~= V.way then V.way, V.wayAt, V.prev = w, now, nil end
 end
 if V.wk and mineNear(foePos + CLUB_WAYS[V.way or 1].off * R.gap, MINE_US, now) then
 C.best, C.i, V.next = nil, C.i % #CLUB_WAYS + 1, true
+elseif (R.outSwing == now or nextUp) and holdsMelee(target) and threatOf(target) >= HEAVY then
+if V.good == nil then 
+C.spent = (C.spent or 0) + math.max(0, now - V.wayAt - 0.12)
+if C.spent >= (V.wk and WK_TRY or CLUB_TRY) - 0.12 then C.best, C.spent, C.i = nil, nil, C.i + 1 end
+end
+leave()
+R.go = nextUp and now or now + SWING_HIDE
 elseif V.staken > 0 and itemName == "Katana" then 
 leave()
 R.go = now + 1
@@ -78535,7 +78581,7 @@ R.go = now + 1
 elseif gun.ammo == 0 or C.hurt > 0 and ahead > 0 and not (V.wk and hp > 50 and threat < HEAVY) then
 leave()
 elseif now - math.max(V.good or 0, V.wayAt) > (V.good and 1 or V.wk and WK_TRY or CLUB_TRY) then
-C.best = nil
+C.best, C.spent = nil, nil
 C.i = C.i + 1
 V.next = true
 end
@@ -78684,7 +78730,7 @@ sendReload(gun.id)
 ready = false
 end
 if V == nil and not mending and ready and gun.ammo > 0 and not protected and rt >= OPEN and now >= R.go
-and now >= (C.rest or 0) and now >= ctx.delayUntil() and not (C.hurt > 0 and ahead > 0 and not (R.wclub and hp > 50 and threat < HEAVY)) then
+and now >= (C.rest or 0) and not (R.outSwing ~= nil and (now - R.outSwing < SWING_HIDE or nextUp) and holdsMelee(target) and threatOf(target) >= HEAVY) and now >= ctx.delayUntil() and not (C.hurt > 0 and ahead > 0 and not (R.wclub and hp > 50 and threat < HEAVY)) then
 C.under = buried(foePos, target.Character)
 C.order = R.gap > 1 and { 2, 3 } or V == nil and R.wclub and not C.under and { 1, 2 } or C.under and { 3, 4, 5, 2, 1 } or { 1, 2, 5, 3, 4 }
 V = { club = true, wk = R.wclub, stance = "G", since = now, dealt = 0, sdealt = 0, staken = 0, switches = 0, next = true }
