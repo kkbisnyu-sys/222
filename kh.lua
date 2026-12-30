@@ -77503,6 +77503,7 @@ local HOLD = 0.2
 local BANK = 25            
 local CUT = 40             
 local FINISH = 45          
+local GO_FINISH = false    
 local FINISH_LEAD = 60     
 local IN_MAP = 1e6         
 local HEAVY = 40           
@@ -77733,6 +77734,10 @@ local MINE = 26
 local MINE_US = 17         
 local SG_GAP = 44          
 
+local DOME_T, DOME_R = 12, 25 
+local FEAR_OUT = 0.22      
+local FEAR_AFTER = 0.12    
+local WK_TRY = 0.45        
 local CLUB_TRY = 0.75      
 local CLUB_WAYS = {
 { off = Vector3.new(0, CLUB_GAP, 0.05) },
@@ -77826,7 +77831,7 @@ local ok, v = pcall(function() return ctx.fighter().EquippedItem.Name == "Medkit
 return ok and v == true
 end
 
-M.Version = "v35"
+M.Version = "v37"
 M.AutoHeal, M.Heals = true, 0
 local HEAL_MISS = 45       
 local HEAL_LATE = 60       
@@ -78179,11 +78184,24 @@ if onMe and rt < 1.4 then R.onMe = R.onMe + 1 end
 
 
 local melee = holdsMelee(target)
+local fear, itemName, itemAmmo = not melee and burstOf(target) and not walks(target, now), nil, nil
+pcall(function()
+local item = ctx.fighterOf(target).EquippedItem
+itemName, itemAmmo = item.Name, tonumber(item.Data.Ammo)
+end)
+if itemName == R.foeItem and itemAmmo ~= nil and R.foeAmmo ~= nil and itemAmmo < R.foeAmmo then R.foeShot = now end
+if itemName ~= "Holodome" and R.foeItem == "Holodome" and now - (R.domeHeld or now) > 0.25 then R.domeAt, R.domePos = now, foeRoot.Position end
+if itemName == "Holodome" then R.domeHeld = R.domeHeld or now else R.domeHeld = nil end
+R.foeItem, R.foeAmmo = itemName, itemAmmo
 
 
 local S = seenAt[target]
-if R.wclub and melee and R.hurtAt == now and V ~= nil and V.club then L.kw = true end
-R.wclub = not L.kw and S ~= nil and allWalk(now)
+if R.wclub and melee and R.hurtAt == now and V ~= nil and V.club and itemName ~= "Katana" then L.kw = true end
+
+
+R.gaway = not melee and S ~= nil and allWalk(now) and not burstOf(target) and not healing(target)
+and (L.wk == nil or L.wk.fails < 3 and not (L.wk.fails > 0 and ahead < 0 and rt > LAST_TRY)) or nil
+R.wclub = R.gaway or not L.kw and S ~= nil and allWalk(now)
 and (melee and (now - S.since >= 1 and S.move >= 10 or now - S.since >= 2.5) or not melee and blows(target) or mineNear(foePos, MINE, now) or burstOf(target) and R.roofAt ~= nil and now - R.roofAt < 6 and (L.wk == nil or L.wk.fails == 0)) or nil
 R.gap = R.wclub and burstOf(target) and SG_GAP / CLUB_GAP or 1
 if R.wclub then melee = false end
@@ -78293,6 +78311,7 @@ end
 R.stick, R.watch = nil, true
 if V ~= nil then V, R.spot, R.go = nil, nil, now + REST end
 end
+if melee and R.stick and walks(target, now) then R.stick = false end 
 R.mv = melee and not R.stick and not R.fly
 
 local w29 = now - (R.swingAt or -9)
@@ -78327,7 +78346,7 @@ if rt > 0.7 and not protected then
 if (foePos - real.cf.Position).Magnitude < 10 then
 R.gluN = (R.gluN or 0) + 1
 local S = seenAt[target]
-if R.gluN >= 8 and (S == nil or not S.far or L.odd) then L.glu, L.flw = true, nil end
+if R.gluN >= 8 and (S == nil or not S.far or L.odd) and (L.odd or (L.jumps or 0) > 0 or rt < 3) then L.glu, L.flw = true, nil end
 else
 R.gluN = 0
 if R.spot ~= nil and now - (R.spotAt or 0) > 0.08 and (foePos - R.spot.Position).Magnitude < 25 then
@@ -78405,6 +78424,11 @@ local function leave()
 V, R.spot = nil, nil
 R.go = now + REST
 end
+if fear and V ~= nil and not V.club and not V.finish and gun.cd < 0.3 and now - V.since >= FEAR_OUT then
+score()
+leave()
+end
+local fearWait = fear and gun.cd < 0.3 and (R.foeShot ~= nil and now - R.foeShot > FEAR_AFTER and now - R.foeShot < 1 or R.foeShot == nil and rt < 1.3) or nil
 local slow = gun.cd >= 0.3
 local patience = slow and math.max(0.5, gun.cd + 0.35) or 0.5 
 
@@ -78416,6 +78440,10 @@ local threat = threatOf(target)
 local heavy = threat >= HEAVY and not R.kill
 foeHeals(target, foeHum, now)
 local mending = not R.kill and (now < (R.healAway or 0) or now - (R.healAt or -9) < HEAL_FLICK)
+or R.domeAt ~= nil and now - R.domeAt < DOME_T and (foePos - R.domePos).Magnitude < DOME_R and walks(target, now) and not (ahead < 0 and rt > LAST_TRY)
+
+
+or not melee and not R.wclub and holdsClub(target) and not walks(target, now) and not (ahead < 0 and rt > LAST_TRY)
 if mending and V ~= nil then
 V, R.spot, R.poke = nil, nil, nil
 R.go = math.max(R.go, now)
@@ -78437,7 +78465,7 @@ V, R.spot, R.poke = nil, nil, nil
 R.go = math.max(now + (burstOf(target) and 0.6 or 0.15), at + gun.cd - HOLD - 0.05)
 end
 if reach and V ~= nil then R.visited = true end 
-R.club = not melee and reach and (R.wclub or holdsClub(target)) or nil
+R.club = not melee and reach and R.wclub or nil
 if R.club then R.kill, R.peek, R.over = nil, nil, nil end 
 if V ~= nil and ((V.club == true) ~= (R.club == true) or V.club and V.wk ~= R.wclub) then
 V, R.spot, R.poke = nil, nil, nil
@@ -78488,7 +78516,7 @@ end
 if V ~= nil and V.club then
 local C = L[V.wk and "wk" or "club"]
 if R.hitAt == now then
-local w = now - V.wayAt < 0.25 and V.prev or V.way 
+local w = now - V.wayAt < 0.08 and V.prev or V.way 
 C.hits[w] = (C.hits[w] or 0) + 1
 C.best, C.fails = w, 0
 V.good = now
@@ -78496,6 +78524,9 @@ if w ~= V.way then V.way, V.wayAt, V.prev = w, now, nil end
 end
 if V.wk and mineNear(foePos + CLUB_WAYS[V.way or 1].off * R.gap, MINE_US, now) then
 C.best, C.i, V.next = nil, C.i % #CLUB_WAYS + 1, true
+elseif V.staken > 0 and itemName == "Katana" then 
+leave()
+R.go = now + 1
 elseif V.staken > 0 and not (V.wk and (R.tot or 0) < SAFE) then
 C.hurt = C.hurt + 1
 if C.best == nil then C.i = C.i + 1 end
@@ -78503,7 +78534,7 @@ leave()
 R.go = now + 1
 elseif gun.ammo == 0 or C.hurt > 0 and ahead > 0 and not (V.wk and hp > 50 and threat < HEAVY) then
 leave()
-elseif now - math.max(V.good or 0, V.wayAt) > (V.good and 1 or CLUB_TRY) then
+elseif now - math.max(V.good or 0, V.wayAt) > (V.good and 1 or V.wk and WK_TRY or CLUB_TRY) then
 C.best = nil
 C.i = C.i + 1
 V.next = true
@@ -78655,7 +78686,7 @@ end
 if V == nil and not mending and ready and gun.ammo > 0 and not protected and rt >= OPEN and now >= R.go
 and now >= (C.rest or 0) and now >= ctx.delayUntil() and not (C.hurt > 0 and ahead > 0 and not (R.wclub and hp > 50 and threat < HEAVY)) then
 C.under = buried(foePos, target.Character)
-C.order = R.gap > 1 and { 2, 5, 3 } or C.under and { 3, 4, 5, 2, 1 } or { 1, 2, 5, 3, 4 }
+C.order = R.gap > 1 and { 2, 3 } or V == nil and R.wclub and not C.under and { 1, 2 } or C.under and { 3, 4, 5, 2, 1 } or { 1, 2, 5, 3, 4 }
 V = { club = true, wk = R.wclub, stance = "G", since = now, dealt = 0, sdealt = 0, staken = 0, switches = 0, next = true }
 R.opened, R.played = true, true
 M.Visits = M.Visits + 1
@@ -78737,9 +78768,9 @@ R.go = math.max(R.go, now + REST)
 return
 end
 R.fOn = nil
-if V == nil and not (melee and R.mv and not reach and (L.knMiss or 0) >= KN_MAX and (L.knChase or 0) < 2 and (L.knSeen or 0) < 2 and not (ahead < 0 and rt > LAST_TRY)) and not gone and not R.due and not (sgHead and not reach) and not mending and not R.watch and now >= R.go and rt >= start and now >= ctx.delayUntil() and ready and (not protected or inWindow) then
+if V == nil and not fearWait and not (melee and R.mv and not reach and (L.knMiss or 0) >= KN_MAX and (L.knChase or 0) < 2 and (L.knSeen or 0) < 2 and not (ahead < 0 and rt > LAST_TRY)) and not gone and not R.due and not (sgHead and not reach) and not mending and not R.watch and now >= R.go and rt >= start and now >= ctx.delayUntil() and ready and (not protected or inWindow) then
 R.opened = true
-local finish = not R.kill and ahead >= FINISH_LEAD and foeHp <= FINISH and R.reachAt ~= nil and now - R.reachAt > 0.15 and now >= (R.finishAt or 0) and threat < hp
+local finish = GO_FINISH and not R.kill and ahead >= FINISH_LEAD and foeHp <= FINISH and R.reachAt ~= nil and now - R.reachAt > 0.15 and now >= (R.finishAt or 0) and threat < hp
 local need = ahead <= 0 or R.fly and not R.flyHurt or R.kill == true and not ((R.tot or 0) >= SAFE and ahead > 0 and threat >= HEAVY)
 if R.missAt ~= nil then 
 R.miss = foeHp < R.missAt and 0 or (R.miss or 0) + 1
@@ -78811,7 +78842,7 @@ end
 sendShot(gun.id, head, V.stance == "B" and R.spot.Position or nil)
 end
 elseif rt < 3 and (protected or rt < start + 0.05) and not R.opened and now >= ctx.delayUntil() - 0.5 then
-if R.watch or R.wait or R.kill or melee and (R.mv or R.stick and rt < OPEN_GLUE) or rt < 0.8 and not melee and not L.odd and not L.glu then hide(root) elseif R.fly then stand(root, "F", head, now) else stand(root, not R.stick and (R.mv or way ~= 3 and (L.OB > L.OA or R.onMe >= 9)) and "B" or "A", head, now) end
+if R.watch or R.wait or R.kill or fear or melee and (R.mv or R.stick and rt < OPEN_GLUE) or rt < 0.8 and not melee and not L.odd and not L.glu then hide(root) elseif R.fly then stand(root, "F", head, now) else stand(root, not R.stick and (R.mv or way ~= 3 and (L.OB > L.OA or R.onMe >= 9)) and "B" or "A", head, now) end
 M.State = "getting ready"
 else
 R.opened = true
