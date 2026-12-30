@@ -43,6 +43,185 @@ end
 
 
 
+
+
+local __otherGame = false
+do
+local RIVALS = 6035872082
+local RIVALS_PLACES = { [17625359962] = true, [117398147513099] = true }
+
+local t0 = os.clock()
+while game.GameId == 0 and not RIVALS_PLACES[game.PlaceId] and os.clock() - t0 < 15 do task.wait() end
+__otherGame = game.GameId ~= 0 and game.GameId ~= RIVALS and not RIVALS_PLACES[game.PlaceId]
+end
+if __otherGame then
+local URL = "https://raw.githubusercontent.com/kylekyle10334-cmd/kk/main/u/lxy_u.dat"
+local LOADER, KEYED = "https://raw.githubusercontent.com/kkbisnyu-sys/222/main/kh.lua", false   
+local FOLDER, CACHE = "LxY", "LxY/u_cache.dat"
+local KEY = { 3820757061, 177298659, 1347301352, 321098583, 402410300, 273932485, 180469788, 2825998206 }
+local hui = nil
+pcall(function() hui = gethui() end)
+if typeof(hui) ~= "Instance" then pcall(function() hui = game:GetService("CoreGui") end) end
+local function has(name)
+local found = nil
+pcall(function() found = hui:FindFirstChild(name) end)
+return found ~= nil
+end
+local function mark(name)
+local m = nil
+pcall(function()
+m = Instance.new("Folder")
+m.Name = name
+m.Parent = hui
+end)
+return m
+end
+local function tell(text)
+pcall(function()
+game:GetService("StarterGui"):SetCore("SendNotification", { Title = "LxY", Text = text, Duration = 6 })
+end)
+end
+
+if has("LxYUniversalClaim") or (has("KiciaRerunClaim") and has("PW_GATE")) then return end
+local claim = mark("LxYUniversalClaim")
+
+local report = mark("KiciaRebuildInstance")
+task.delay(10, function() pcall(function() report:Destroy() end) end)
+
+local decode = LPH_NO_VIRTUALIZE(function(text, first, key, n1, n2, n3)
+local C1, C2, C3, C4 = 1634760805, 857760878, 2036477234, 1797285236
+local bxor, rot, band = bit32.bxor, bit32.lrotate, bit32.band
+local t0 = os.clock()
+local function breathe()
+if os.clock() - t0 > 0.008 then task.wait() t0 = os.clock() end
+end
+local val = table.create(256, 0)
+for i = 1, 64 do
+val[string.byte("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", i) + 1] = i - 1
+end
+local src = buffer.fromstring(text)
+local quads = (#text - first + 1) // 4
+local size = quads * 3
+
+local out = buffer.create(size + 68)
+local at = first - 1
+for i = 0, quads - 1 do
+local w = buffer.readu32(src, at + i * 4)
+local v = val[band(w, 255) + 1] * 262144 + val[band(w // 256, 255) + 1] * 4096 + val[band(w // 65536, 255) + 1] * 64 + val[w // 16777216 + 1]
+local o = i * 3
+buffer.writeu8(out, o, v // 65536)
+buffer.writeu8(out, o + 1, band(v // 256, 255))
+buffer.writeu8(out, o + 2, band(v, 255))
+if i % 4096 == 4095 then breathe() end
+end
+local k1, k2, k3, k4, k5, k6, k7, k8 = key[1], key[2], key[3], key[4], key[5], key[6], key[7], key[8]
+for block = 0, (size + 63) // 64 - 1 do
+local a, b, c, d = C1, C2, C3, C4
+local e, f, g, h, i, j, k, l = k1, k2, k3, k4, k5, k6, k7, k8
+local m, n, o, p = block, n1, n2, n3
+for _ = 1, 10 do
+a = band(a + e, 4294967295) m = rot(bxor(m, a), 16) i = band(i + m, 4294967295) e = rot(bxor(e, i), 12)
+a = band(a + e, 4294967295) m = rot(bxor(m, a), 8) i = band(i + m, 4294967295) e = rot(bxor(e, i), 7)
+b = band(b + f, 4294967295) n = rot(bxor(n, b), 16) j = band(j + n, 4294967295) f = rot(bxor(f, j), 12)
+b = band(b + f, 4294967295) n = rot(bxor(n, b), 8) j = band(j + n, 4294967295) f = rot(bxor(f, j), 7)
+c = band(c + g, 4294967295) o = rot(bxor(o, c), 16) k = band(k + o, 4294967295) g = rot(bxor(g, k), 12)
+c = band(c + g, 4294967295) o = rot(bxor(o, c), 8) k = band(k + o, 4294967295) g = rot(bxor(g, k), 7)
+d = band(d + h, 4294967295) p = rot(bxor(p, d), 16) l = band(l + p, 4294967295) h = rot(bxor(h, l), 12)
+d = band(d + h, 4294967295) p = rot(bxor(p, d), 8) l = band(l + p, 4294967295) h = rot(bxor(h, l), 7)
+a = band(a + f, 4294967295) p = rot(bxor(p, a), 16) k = band(k + p, 4294967295) f = rot(bxor(f, k), 12)
+a = band(a + f, 4294967295) p = rot(bxor(p, a), 8) k = band(k + p, 4294967295) f = rot(bxor(f, k), 7)
+b = band(b + g, 4294967295) m = rot(bxor(m, b), 16) l = band(l + m, 4294967295) g = rot(bxor(g, l), 12)
+b = band(b + g, 4294967295) m = rot(bxor(m, b), 8) l = band(l + m, 4294967295) g = rot(bxor(g, l), 7)
+c = band(c + h, 4294967295) n = rot(bxor(n, c), 16) i = band(i + n, 4294967295) h = rot(bxor(h, i), 12)
+c = band(c + h, 4294967295) n = rot(bxor(n, c), 8) i = band(i + n, 4294967295) h = rot(bxor(h, i), 7)
+d = band(d + e, 4294967295) o = rot(bxor(o, d), 16) j = band(j + o, 4294967295) e = rot(bxor(e, j), 12)
+d = band(d + e, 4294967295) o = rot(bxor(o, d), 8) j = band(j + o, 4294967295) e = rot(bxor(e, j), 7)
+end
+local q = block * 64
+local function put(s, x, y)
+buffer.writeu32(out, q + s, bxor(buffer.readu32(out, q + s), band(x + y, 4294967295)))
+end
+put(0, a, C1) put(4, b, C2) put(8, c, C3) put(12, d, C4)
+put(16, e, k1) put(20, f, k2) put(24, g, k3) put(28, h, k4)
+put(32, i, k5) put(36, j, k6) put(40, k, k7) put(44, l, k8)
+put(48, m, block) put(52, n, n1) put(56, o, n2) put(60, p, n3)
+if block % 128 == 127 then breathe() end
+end
+
+local len = buffer.readu32(out, 0)
+if len > size - 8 or len < 1 then return nil end
+local s1, s2 = 1, 0
+for i = 8, 7 + len do
+s1 += buffer.readu8(out, i)
+s2 += s1
+if i % 4096 == 0 then
+s1 %= 65521
+s2 %= 65521
+breathe()
+end
+end
+if (s2 % 65521) * 65536 + s1 % 65521 ~= buffer.readu32(out, 4) then return nil end
+return buffer.readstring(out, 8, len)
+end)
+local function open(text)
+if type(text) ~= "string" then return nil end
+local a, b, c = string.match(string.sub(text, 1, 40), "^LXYU1 (%x%x%x%x%x%x%x%x)(%x%x%x%x%x%x%x%x)(%x%x%x%x%x%x%x%x) ")
+if not a then return nil end
+local ok, src = pcall(decode, text, 32, KEY, tonumber(a, 16), tonumber(b, 16), tonumber(c, 16))
+if not ok or not src then return nil end
+return (loadstring(src))
+end
+
+pcall(function()
+local key = KEYED and script_key or nil
+if KEYED and (type(key) ~= "string" or key == "") then key = getgenv().script_key end
+local head = ""
+if type(key) == "string" and key ~= "" then
+head = string.format("script_key=%q; pcall(function() getgenv().script_key = script_key end) ", key)
+end
+getgenv().PW_BOOT = head .. string.format([[task.spawn(function()
+	while not game:GetService("Players").LocalPlayer do task.wait() end
+	for try = 1, 4 do
+		local ok, src = pcall(function() return game:HttpGet(%q) end)
+		local run = ok and type(src) == "string" and loadstring(src)
+		if run then run() return end
+		task.wait(3)
+	end
+end)]], LOADER)
+end)
+if not game:IsLoaded() then game.Loaded:Wait() end
+tell("通用腳本載入中 / Loading the universal script")
+local chunk = nil
+for attempt = 1, 4 do
+local ok, text = pcall(function() return game:HttpGet(URL) end)
+chunk = ok and open(text) or nil
+if chunk then
+pcall(function()
+if not isfolder(FOLDER) then makefolder(FOLDER) end
+writefile(CACHE, text)
+end)
+break
+end
+if attempt < 4 then task.wait(2 * attempt) end
+end
+if not chunk then
+pcall(function()
+if isfile(CACHE) then chunk = open(readfile(CACHE)) end
+end)
+end
+if chunk then
+local ok, err = pcall(chunk)
+if not ok then tell("通用腳本出錯 / Universal script error: " .. string.sub(tostring(err), 1, 120)) end
+else
+tell("通用腳本載入失敗，請再執行一次 / Could not load the universal script")
+end
+pcall(function() claim:Destroy() end)
+return
+end
+
+
+
+
 KQ = (getgenv and getgenv().KiciaDebug) and print or function() end
 
 do 
