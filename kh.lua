@@ -45,6 +45,49 @@ end
 
 KQ = (getgenv and getgenv().KiciaDebug) and print or function() end
 
+do 
+pcall(function()
+local OLD, NEW = "kicia" .. "rebuild", "LxY"
+local DONE = NEW .. "/.moved"
+if not (isfile and isfolder and makefolder and listfiles and readfile and writefile) then return end
+if isfile(DONE) or not isfolder(OLD) then return end
+
+local skip = { skins = true, logs = true, cache = true, watch = true, ["rivals/online"] = true }
+local again = { "^kasbah_", "^nebula_snd_", "^phantom_snd_", "^ly_", "^rerun_cache_", "^magic_circle", "rerun_loader%.lua$", "^l10n_missing" }
+if not isfolder(NEW) then makefolder(NEW) end
+local failed = false
+local function copy(dir)
+for _, full in listfiles(OLD .. dir) do
+local path = string.gsub(full, "\\", "/")
+local rel = string.match(path, ".*" .. OLD .. "/+(.+)$") or string.match(path, "([^/]+)$") and string.sub(dir .. "/" .. string.match(path, "([^/]+)$"), 2)
+local drop = skip[rel]
+for _, p in again do
+if string.find(rel, p) then drop = true end
+end
+if drop then
+continue
+elseif isfolder(OLD .. "/" .. rel) then
+if not isfolder(NEW .. "/" .. rel) then makefolder(NEW .. "/" .. rel) end
+copy("/" .. rel)
+elseif not isfile(NEW .. "/" .. rel) then
+local ok = pcall(function()
+local data = readfile(OLD .. "/" .. rel)
+writefile(NEW .. "/" .. rel, data)
+if readfile(NEW .. "/" .. rel) ~= data then error("not the same") end
+end)
+if not ok then 
+failed = true
+pcall(function() if delfile then delfile(NEW .. "/" .. rel) end end)
+end
+end
+end
+end
+copy("")
+if not failed then writefile(DONE, "1") end
+end)
+end
+
+
 
 
 
@@ -10166,7 +10209,7 @@ local player = Players.LocalPlayer
 
 
 K.AccountId = tostring(player.UserId)
-K.AccountDir = "kiciarebuild/rivals/accounts/" .. K.AccountId
+K.AccountDir = "LxY/rivals/accounts/" .. K.AccountId
 local rawget, rawset = rawget, rawset
 
 
@@ -10558,8 +10601,8 @@ K.Mark("menu language")
 do
 local L = { lang = "en" }
 K.L10N = L
-local LANG_FILE = "kiciarebuild/language.txt"
-local MISSING_FILE = "kiciarebuild/l10n_missing.txt"
+local LANG_FILE = "LxY/language.txt"
+local MISSING_FILE = "LxY/l10n_missing.txt"
 
 L.zh = (function() return {
 ["Player ESP"] = "玩家透視",
@@ -11125,6 +11168,9 @@ L.zh = (function() return {
 ["Hackers first: shoot players the Hacker Detector flagged before everyone else. Legit first: shoot unflagged players first; flagged hackers only once no legit target is left. Off: normal priority."] = "外掛優先:先打被外掛偵測標記的人。正常玩家優先:先打沒被標記的人,沒有正常目標了才打開外掛的。關閉:照一般的優先順序。",
 ["Match Recorder"] = "對戰記錄器",
 ["Writes down what your enemies do in every match (position, weapon, HP, when they attack), so a lost match can be looked at afterwards. One text file per match in the folder LxY_records of your executor's workspace. Files are never deleted by themselves, so clear the folder now and then. It only reads and is not sent anywhere."] = "把每場對戰中敵人的動作記下來(位置、武器、血量、什麼時候攻擊),輸了可以拿來檢查原因。每場一個文字檔,放在執行器 workspace 的 LxY_records 資料夾。不會自動刪除,檔案多了要自己清。只讀取、不會傳到任何地方。",
+["Shiny Floor"] = "地板反光",
+["Shine Strength"] = "反光強度",
+["Makes large floors look polished: they reflect the sky (not players or weapons). Only you see it. Turning it off puts everything back."] = "讓大片地板像打過蠟一樣反光（反射的是天空，照不出人或槍）。只有你自己看得到，關掉會還原。",
 ["Evade When Target Hacking"] = "對方開外掛時只閃避",
 ["Hold fire completely while a flagged enemy hacker is alive AND your team's total HP (you included) is above the enemy team's total HP: no target is picked (only evasion runs), so the round can run out on HP. Attacks again once your team drops to their total or the hacker is gone."] = "當有被標記的外掛敵人還活著,而且我方總血量(包含你)比敵方高時,完全不開火:不選目標(只做閃避),讓回合靠血量優勢拖到時間結束。等我方血量掉到跟對方一樣或更低,或外掛玩家不在了,就會再開始攻擊。",
 ["Clear Hacker Tags"] = "清除外掛標記",
@@ -12477,7 +12523,7 @@ K.CloudConfig = Cloud
 
 Cloud.URL = "https://kh-cloud.kkbisnyu.workers.dev"
 local HttpService = game:GetService("HttpService")
-local DIR = "kiciarebuild"
+local DIR = "LxY"
 local TOKEN_FILE = DIR .. "/cloud_token.txt"
 local NAME_FILE = DIR .. "/cloud_name.txt"
 local BACKUP = "before_cloud"
@@ -12872,9 +12918,9 @@ do
 local wrf, apf, rdf = K.fn("writefile"), K.fn("appendfile"), K.fn("readfile")
 local isf, isd, mkf = K.fn("isfile"), K.fn("isfolder"), K.fn("makefolder")
 local lsf, dlf = K.fn("listfiles"), K.fn("delfile")
-local dir = "kiciarebuild/logs"
+local dir = "LxY/logs"
 if mkf then
-for _, p in ipairs({ "kiciarebuild", dir }) do
+for _, p in ipairs({ "LxY", dir }) do
 pcall(function() if not (isd and isd(p)) then mkf(p) end end)
 end
 end
@@ -29704,7 +29750,7 @@ return arg == Enum.FontStyle.Italic and "italic" or "normal"
 end
 local function fn37(arg, arg2)
 return v116.new(function(arg3)
-local str7 = string.format("%s/%s", "kiciarebuild/fonts", tostring(arg2.FileName))
+local str7 = string.format("%s/%s", "LxY/fonts", tostring(arg2.FileName))
 if not isfile(str7) then
 local v120, v121 = v107(function()
 return game:HttpGet(arg2.Url)
@@ -29736,7 +29782,7 @@ local tbl20 = {
 name = arg,
 faces = { { name = "Regular", weight = arg2.Weight.Value, style = fn36(arg2.Style), assetId = v121 } },
 }
-local str8 = string.format("%s/%s.json", "kiciarebuild/fonts", tostring(arg))
+local str8 = string.format("%s/%s.json", "LxY/fonts", tostring(arg))
 local v122, v123 = v107(writefile, str8, v119:JSONEncode(tbl20))
 if not v122 then
 local v124 = tostring
@@ -29763,7 +29809,7 @@ arg._initialized = true
 for k, v120 in tbl18, nil, nil do
 arg._fontByName[k] = Font.fromEnum(v120)
 end
-v118("kiciarebuild/fonts")
+v118("LxY/fonts")
 local tbl20 = {}
 local flag19 = true
 for k, v120 in tbl19, nil, nil do
@@ -32390,7 +32436,7 @@ return bk.c
 end
 end
 do 
-local function fn35() tbl17 .ba();return{Lighting={Enabled=false,Ambient={Enabled=false,Indoor=Color3.new(0.231373,0.796078,1),Outdoor=Color3.new(0.003922,0.4,0.545098)},ClockTime={Enabled=false,Value=12},Brightness={Enabled=false,Value=2},ColorShift={Enabled=false,Top=Color3.fromRGB(100,160,255),Bottom=Color3.fromRGB(20,40,90)},EnvironmentDiffuseScale={Enabled=false,Value=0},EnvironmentSpecularScale={Enabled=false,Value=0},ExposureCompensation={Enabled=false,Value=0},Fog={Enabled=false,Color=Color3.fromRGB(192,192,192),Start=0,End=100000},GeographicLatitude={Enabled=false,Value=41.733},DisableGlobalShadows=false,ShadowSoftness={Enabled=false,Value=0.5},LightingStyle={Enabled=false,Value="Realistic"},ShadowColor={Enabled=false,Value=Color3.new(0.7,0.7,0.72)},PrioritizeLightingQuality=false},Skybox={Enabled=false,Preset=""},Bloom={Enabled=false,Intensity=0.4,Size=24,Threshold=0.95},ColorCorrection={Enabled=false,TintColor=Color3.new(1,1,1),Saturation=0,Brightness=0,Contrast=0},ColorGrading={Enabled=false,TonemapperPreset="Default"},DepthOfField={Enabled=false,FarIntensity=0.75,FocusDistance=0.05,InFocusRadius=10,NearIntensity=0.75},SunRays={Enabled=false,Intensity=0.25,Spread=1},Atmosphere={Enabled=false,Color=Color3.new(0.7843,0.6667,0.4235),Decay=Color3.new(0.3608,0.2353,0.0549),Density=0.395,Offset=0,Glare=0,Haze=0},MotionBlur={Enabled=false,Intensity=10,Sensitivity=1},Weather={Enabled=false,Preset="Snow",Intensity=1,Rate=1,Height=45,Color=Color3.fromRGB(255,255,255),Lightning={Enabled=false,Color=ColorSequence.new(Color3.fromRGB(214,230,255)),Interval=2,Distance=80,Height=220,Thickness=4,Jaggedness=7,Branches=12,Flash=8,Sparks={Enabled=true,Color=ColorSequence.new(Color3.fromRGB(238,246,255)),Count=18,Thickness=2.2,Distance=22,Speed=22,Jaggedness=4},Explosion={Enabled=true,Size=0.45,Bolts=14,Color=ColorSequence.new(Color3.fromRGB(150,200,255))},Sound={Enabled=true,Volume=1,Delay=true,SoundId=""}},Wind={Strength=0,Angle=0},Speed=1,Glow=0.6,Size=1,Spread=25},Ambience={Enabled=false,Sound="",CustomSound="",Volume=1}};end
+local function fn35() tbl17 .ba();return{Lighting={Enabled=false,Ambient={Enabled=false,Indoor=Color3.new(0.231373,0.796078,1),Outdoor=Color3.new(0.003922,0.4,0.545098)},ClockTime={Enabled=false,Value=12},Brightness={Enabled=false,Value=2},ColorShift={Enabled=false,Top=Color3.fromRGB(100,160,255),Bottom=Color3.fromRGB(20,40,90)},EnvironmentDiffuseScale={Enabled=false,Value=0},EnvironmentSpecularScale={Enabled=false,Value=0},ExposureCompensation={Enabled=false,Value=0},Fog={Enabled=false,Color=Color3.fromRGB(192,192,192),Start=0,End=100000},GeographicLatitude={Enabled=false,Value=41.733},DisableGlobalShadows=false,ShadowSoftness={Enabled=false,Value=0.5},LightingStyle={Enabled=false,Value="Realistic"},ShadowColor={Enabled=false,Value=Color3.new(0.7,0.7,0.72)},PrioritizeLightingQuality=false},Skybox={Enabled=false,Preset=""},Bloom={Enabled=false,Intensity=0.4,Size=24,Threshold=0.95},ColorCorrection={Enabled=false,TintColor=Color3.new(1,1,1),Saturation=0,Brightness=0,Contrast=0},ColorGrading={Enabled=false,TonemapperPreset="Default"},DepthOfField={Enabled=false,FarIntensity=0.75,FocusDistance=0.05,InFocusRadius=10,NearIntensity=0.75},SunRays={Enabled=false,Intensity=0.25,Spread=1},Atmosphere={Enabled=false,Color=Color3.new(0.7843,0.6667,0.4235),Decay=Color3.new(0.3608,0.2353,0.0549),Density=0.395,Offset=0,Glare=0,Haze=0},MotionBlur={Enabled=false,Intensity=10,Sensitivity=1},FloorReflection={Enabled=false,Strength=0.12},Weather={Enabled=false,Preset="Snow",Intensity=1,Rate=1,Height=45,Color=Color3.fromRGB(255,255,255),Lightning={Enabled=false,Color=ColorSequence.new(Color3.fromRGB(214,230,255)),Interval=2,Distance=80,Height=220,Thickness=4,Jaggedness=7,Branches=12,Flash=8,Sparks={Enabled=true,Color=ColorSequence.new(Color3.fromRGB(238,246,255)),Count=18,Thickness=2.2,Distance=22,Speed=22,Jaggedness=4},Explosion={Enabled=true,Size=0.45,Bolts=14,Color=ColorSequence.new(Color3.fromRGB(150,200,255))},Sound={Enabled=true,Volume=1,Delay=true,SoundId=""}},Wind={Strength=0,Angle=0},Speed=1,Glow=0.6,Size=1,Spread=25},Ambience={Enabled=false,Sound="",CustomSound="",Volume=1}};end
 tbl17.bl = function()
 local bl = tbl17.cache.bl
 if not bl then
@@ -42457,7 +42503,7 @@ local replicatedStorage = cloneref(game:GetService("ReplicatedStorage"))
 local http = cloneref(game:GetService("HttpService"))
 local constants = tbl17.aS().Constants
 local duelController = tbl17.aS().DuelController
-local FOLDERS = { "kiciarebuild", "kiciarebuild/rivals", "kiciarebuild/rivals/online" }
+local FOLDERS = { "LxY", "LxY/rivals", "LxY/rivals/online" }
 local DIR = FOLDERS[#FOLDERS]
 local STALE = 10 
 local TICK = 1 
@@ -52174,7 +52220,7 @@ tbl17.g()
 tbl17.eE()
 local v117 = tbl17.e2()
 local v118 = tbl17.k()
-local str7 = string.format("%s/states", "kiciarebuild/rivals/cosmetics")
+local str7 = string.format("%s/states", "LxY/rivals/cosmetics")
 local tbl18 = {
 Version = v86[56],
 PresetName = nil,
@@ -52242,7 +52288,7 @@ _configManager = v115.new({
 DefaultConfig = v120,
 CurrentVersion = v86[56],
 Migrations = { fn36 },
-SavePath = "kiciarebuild/rivals/cosmetics",
+SavePath = "LxY/rivals/cosmetics",
 Deserialize = fn38,
 }),
 _stateConfig = v119,
@@ -52637,7 +52683,7 @@ local function fn38(arg)
 return v116.new(function(arg2, arg3)
 local v119 = str7(arg)
 local str8 = fn36(arg) or "ogg"
-local str9 = string.format("%s/%s.%s", "kiciarebuild/cache", tostring(v119), tostring(str8))
+local str9 = string.format("%s/%s.%s", "LxY/cache", tostring(v119), tostring(str8))
 if not isfile(str9) then
 local v120, v121 = v107(function()
 return game:HttpGet(arg)
@@ -52647,7 +52693,7 @@ local v122 = tostring
 arg3(string.format("failed requesting '%s': %s", tostring(arg), v122(v121)))
 return
 end
-local cache = v118("kiciarebuild/cache")
+local cache = v118("LxY/cache")
 if not cache.Ok then
 arg3(string.format("failed ensuring folder path: %s", tostring(cache.Error.Detail)))
 return
@@ -52750,7 +52796,7 @@ local v120 = tbl17.ay()
 local v121 = tbl17.a()
 local v122 = tbl17.g()
 local v123 = cloneref(game:GetService("ContentProvider"))
-local str7 = string.format("%s/%s", "kiciarebuild", "image_storage.json")
+local str7 = string.format("%s/%s", "LxY", "image_storage.json")
 local function fn36(arg)
 return arg:match("^%s*(.-)%s*$") or ""
 end
@@ -52787,7 +52833,7 @@ index2.new = function()
 local v124 = v119.new()
 local tbl18 = {
 _errorReporter = v124,
-_configManager = v116.new({ DefaultConfig = v118, CurrentVersion = v86[63], SavePath = "kiciarebuild", Deserialize = fn37 }),
+_configManager = v116.new({ DefaultConfig = v118, CurrentVersion = v86[63], SavePath = "LxY", Deserialize = fn37 }),
 _customAssets = v117.new(),
 _data = table.clone(v118),
 _names = {},
@@ -53477,12 +53523,12 @@ local tbl18 = {}
 local flag19 = false
 local function fn41(arg, arg2)
 if not flag19 then
-if not v115("kiciarebuild/rivals/crosshair_textures").Ok then
+if not v115("LxY/rivals/crosshair_textures").Ok then
 return false
 end
 flag19 = true
 end
-local str7 = string.format("%s/%s.png", "kiciarebuild/rivals/crosshair_textures", tostring(arg))
+local str7 = string.format("%s/%s.png", "LxY/rivals/crosshair_textures", tostring(arg))
 if v107(writefile, str7, arg2) then
 local v117, v118 = v107(getcustomasset, str7)
 if v117 and type(v118) == "string" then
@@ -59245,7 +59291,7 @@ local v121 = tbl17.a()
 tbl17.gt()
 local v122 = tbl17.g()
 local v123 = cloneref(game:GetService("ContentProvider"))
-local str7 = string.format("%s/%s", "kiciarebuild", "sfx_sounds.json")
+local str7 = string.format("%s/%s", "LxY", "sfx_sounds.json")
 local function fn36(arg)
 return arg:match("^%s*(.-)%s*$") or ""
 end
@@ -59281,7 +59327,7 @@ index2.new = function()
 local v124 = v119.new()
 local tbl18 = {
 _errorReporter = v124,
-_configManager = v116.new({ DefaultConfig = v118, CurrentVersion = 1, SavePath = "kiciarebuild", Deserialize = fn37 }),
+_configManager = v116.new({ DefaultConfig = v118, CurrentVersion = 1, SavePath = "LxY", Deserialize = fn37 }),
 _customAssets = v117.new(),
 _data = table.clone(v118),
 _names = {},
@@ -59428,7 +59474,7 @@ local v115 = tbl17.a()
 tbl17.gv()
 local v116 = tbl17.bG()
 local v117 = cloneref(game:GetService("HttpService"))
-local str7 = string.format("%s/cache.json", "kiciarebuild/rivals/esp_images")
+local str7 = string.format("%s/cache.json", "LxY/rivals/esp_images")
 local tbl18 = { ".png", ".jpg", ".jpeg", ".webp", ".bmp" }
 local function fn36(arg, arg2)
 if not isfile(arg) then
@@ -59525,8 +59571,8 @@ while v86[34] do
 end
 end
 end
-if type(listfiles) == "function" and isfolder("kiciarebuild/rivals/esp_images") then
-local v118, v119 = v107(listfiles, "kiciarebuild/rivals/esp_images")
+if type(listfiles) == "function" and isfolder("LxY/rivals/esp_images") then
+local v118, v119 = v107(listfiles, "LxY/rivals/esp_images")
 if v118 and type(v119) == "table" then
 for _, v120 in v119, nil, nil do
 local v121 = v86[165]
@@ -59551,7 +59597,7 @@ end
 end
 return {
 MigrateSounds = function(arg)
-local json = fn36("kiciarebuild/rivals/custom_sounds.json", "MigrateSounds")
+local json = fn36("LxY/rivals/custom_sounds.json", "MigrateSounds")
 if not json.Ok then
 return json
 end
@@ -61879,7 +61925,7 @@ local v117 = tbl17.ad()
 local v118 = tbl17.a()
 local v119 = tbl17.g()
 tbl17.gW()
-local str7 = string.format("%s/%s", "kiciarebuild/rivals", "skyboxes.json")
+local str7 = string.format("%s/%s", "LxY/rivals", "skyboxes.json")
 local tbl18 = {
 SkyboxBk = "string",
 SkyboxDn = v86[165],
@@ -61934,12 +61980,12 @@ local info = REPO_SKIES[name]
 if not (info and writefile and getcustomasset and isfile) then
 return nil
 end
-pcall(makefolder, "kiciarebuild")
-pcall(makefolder, "kiciarebuild/rivals")
-pcall(makefolder, "kiciarebuild/rivals/skybox")
+pcall(makefolder, "LxY")
+pcall(makefolder, "LxY/rivals")
+pcall(makefolder, "LxY/rivals/skybox")
 local faces = { StarCount = 3000 }
 for key, prop in REPO_FACES, nil, nil do
-local path = string.format("kiciarebuild/rivals/skybox/%s_%s.%s", info[1], key:lower(), info[2])
+local path = string.format("LxY/rivals/skybox/%s_%s.%s", info[1], key:lower(), info[2])
 if not isfile(path) then
 local body = repoHttp(string.format("https://raw.githubusercontent.com/engnyg/123f1/main/skybox/%s/sky512_%s.%s", info[1], key:lower(), info[2]))
 if not body then
@@ -62008,7 +62054,7 @@ _errorReporter = v117.new(),
 _configManager = v115.new({
 DefaultConfig = v116,
 CurrentVersion = v86[63],
-SavePath = "kiciarebuild/rivals",
+SavePath = "LxY/rivals",
 Deserialize = fn39,
 }),
 _data = table.clone(v116),
@@ -66914,9 +66960,9 @@ if burbank then return burbank end
 local wrf, gca, isf, rdf = K.fn("writefile"), K.fn("getcustomasset") or K.fn("getsynasset"), K.fn("isfile"), K.fn("readfile")
 local ok, f = pcall(function()
 assert(wrf and gca, "executor has no writefile/getcustomasset")
-pcall(function() tbl17.w().ensureStorageDirectories("kiciarebuild/fonts") end)
+pcall(function() tbl17.w().ensureStorageDirectories("LxY/fonts") end)
 local data = b64decode(BURBANK_B64)
-local otf, json = "kiciarebuild/fonts/burbank_black.otf", "kiciarebuild/fonts/burbank_black.json"
+local otf, json = "LxY/fonts/burbank_black.otf", "LxY/fonts/burbank_black.json"
 if not (isf and rdf and isf(otf) and #rdf(otf) == #data) then wrf(otf, data) end
 wrf(json, HttpService:JSONEncode({
 name = "burbank black",
@@ -68599,7 +68645,7 @@ return i0.c
 end
 end
 do 
-local function fn35() tbl17 .aE();local I= tbl17 .i0();return function(l)local W={Master=l:AddSection({Title="Lighting Override",Side="left"}),TimeExposure=l:AddSection({Title="Time & Exposure",Side="left"}),ShadowsQuality=l:AddSection({Title="Shadows & Quality",Side="left"}),AmbientColors=l:AddSection({Title="Ambient Colors",Side="right"}),FogAtmosphere=l:AddSection({Title="Fog & Atmosphere",Side="right"})};W.Master:AddToggle({Label="Enable Lighting Override",Config={"Lighting","Enabled"}});l=W.TimeExposure:AddToggle({Label="Clock Time",Config={"Lighting","ClockTime","Enabled"}});W.TimeExposure:AddGroup({Source=l}):AddSlider({Label="Time",Min=0,Max=24,Step=0.01,Config={"Lighting","ClockTime","Value"}});l=W.TimeExposure:AddToggle({Label="Geographic Latitude",Config={"Lighting","GeographicLatitude","Enabled"}});W.TimeExposure:AddGroup({Source=l}):AddSlider({Label="Latitude",Min=-90,Max=90,Step=0.001,Config={"Lighting","GeographicLatitude","Value"}});l=W.TimeExposure:AddToggle({Label="Brightness",Config={"Lighting","Brightness","Enabled"}});W.TimeExposure:AddGroup({Source=l}):AddSlider({Label="Brightness",Min=0,Max=10,Step=0.01,Config={"Lighting","Brightness","Value"}});l=W.TimeExposure:AddToggle({Label="Exposure Compensation",Config={"Lighting","ExposureCompensation","Enabled"}});W.TimeExposure:AddGroup({Source=l}):AddSlider({Label="Exposure",Min=-5,Max=5,Step=0.01,Config={"Lighting","ExposureCompensation","Value"}});W.ShadowsQuality:AddToggle({Label="Disable Global Shadows",Config={"Lighting","DisableGlobalShadows"}});l=W.ShadowsQuality:AddToggle({Label="Shadow Softness",Config={"Lighting","ShadowSoftness","Enabled"}});W.ShadowsQuality:AddGroup({Source=l}):AddSlider({Label="Softness",Min=0,Max=1,Step=0.01,Config={"Lighting","ShadowSoftness","Value"}});l=W.ShadowsQuality:AddToggle({Label="Lighting Style",Config={"Lighting","LightingStyle","Enabled"}});W.ShadowsQuality:AddGroup({Source=l}):AddDropdown({Label="Style",Options={"Realistic","Soft"},Config={"Lighting","LightingStyle","Value"}});l=W.ShadowsQuality:AddToggle({Label="Shadow Color",Config={"Lighting","ShadowColor","Enabled"}});W.ShadowsQuality:AddColor({Row=l.Row,Config={"Lighting","ShadowColor","Value"},Animatable=true});W.ShadowsQuality:AddToggle({Label="Prioritize Lighting Quality",Config={"Lighting","PrioritizeLightingQuality"}});l=W.AmbientColors:AddToggle({Label="Ambient Colors",Config={"Lighting","Ambient","Enabled"}});W.AmbientColors:AddColor({Row=l.Row,Tooltip="Indoor ambient color.",Config={"Lighting","Ambient","Indoor"},Animatable=true});W.AmbientColors:AddColor({Row=l.Row,Tooltip="Outdoor ambient color.",Config={"Lighting","Ambient","Outdoor"},Animatable=true});l=W.AmbientColors:AddToggle({Label="Color Shift",Config={"Lighting","ColorShift","Enabled"}});W.AmbientColors:AddColor({Row=l.Row,Tooltip="Top color shift.",Config={"Lighting","ColorShift","Top"},Animatable=true});W.AmbientColors:AddColor({Row=l.Row,Tooltip="Bottom color shift.",Config={"Lighting","ColorShift","Bottom"},Animatable=true});l=W.AmbientColors:AddToggle({Label="Environment Diffuse Scale",Config={"Lighting","EnvironmentDiffuseScale","Enabled"}});W.AmbientColors:AddGroup({Source=l}):AddSlider({Label="Diffuse Scale",Min=0,Max=1,Step=0.01,Config={"Lighting","EnvironmentDiffuseScale","Value"}});l=W.AmbientColors:AddToggle({Label="Environment Specular Scale",Config={"Lighting","EnvironmentSpecularScale","Enabled"}});W.AmbientColors:AddGroup({Source=l}):AddSlider({Label="Specular Scale",Min=0,Max=1,Step=0.01,Config={"Lighting","EnvironmentSpecularScale","Value"}});l=W.FogAtmosphere:AddToggle({Label="Fog",Config={"Lighting","Fog","Enabled"}});W.FogAtmosphere:AddColor({Row=l.Row,Config={"Lighting","Fog","Color"},Animatable=true});local N=W.FogAtmosphere:AddGroup({Source=l});N:AddSlider({Label="Fog Start",Min=0,Max=10000,Config={"Lighting","Fog","Start"}});N:AddSlider({Label="Fog End",Min=0,Max=10000,Config={"Lighting","Fog","End"}});I(W.FogAtmosphere);end;end
+local function fn35() tbl17 .aE();local I= tbl17 .i0();return function(l)local W={Master=l:AddSection({Title="Lighting Override",Side="left"}),TimeExposure=l:AddSection({Title="Time & Exposure",Side="left"}),ShadowsQuality=l:AddSection({Title="Shadows & Quality",Side="left"}),AmbientColors=l:AddSection({Title="Ambient Colors",Side="right"}),FogAtmosphere=l:AddSection({Title="Fog & Atmosphere",Side="right"})};do local F=W.ShadowsQuality:AddToggle({Label="Shiny Floor",Tooltip="Makes large floors look polished: they reflect the sky (not players or weapons). Only you see it. Turning it off puts everything back.",Config={"FloorReflection","Enabled"}});W.ShadowsQuality:AddGroup({Source=F}):AddSlider({Label="Shine Strength",Min=0,Max=1,Step=0.01,Config={"FloorReflection","Strength"}});end;W.Master:AddToggle({Label="Enable Lighting Override",Config={"Lighting","Enabled"}});l=W.TimeExposure:AddToggle({Label="Clock Time",Config={"Lighting","ClockTime","Enabled"}});W.TimeExposure:AddGroup({Source=l}):AddSlider({Label="Time",Min=0,Max=24,Step=0.01,Config={"Lighting","ClockTime","Value"}});l=W.TimeExposure:AddToggle({Label="Geographic Latitude",Config={"Lighting","GeographicLatitude","Enabled"}});W.TimeExposure:AddGroup({Source=l}):AddSlider({Label="Latitude",Min=-90,Max=90,Step=0.001,Config={"Lighting","GeographicLatitude","Value"}});l=W.TimeExposure:AddToggle({Label="Brightness",Config={"Lighting","Brightness","Enabled"}});W.TimeExposure:AddGroup({Source=l}):AddSlider({Label="Brightness",Min=0,Max=10,Step=0.01,Config={"Lighting","Brightness","Value"}});l=W.TimeExposure:AddToggle({Label="Exposure Compensation",Config={"Lighting","ExposureCompensation","Enabled"}});W.TimeExposure:AddGroup({Source=l}):AddSlider({Label="Exposure",Min=-5,Max=5,Step=0.01,Config={"Lighting","ExposureCompensation","Value"}});W.ShadowsQuality:AddToggle({Label="Disable Global Shadows",Config={"Lighting","DisableGlobalShadows"}});l=W.ShadowsQuality:AddToggle({Label="Shadow Softness",Config={"Lighting","ShadowSoftness","Enabled"}});W.ShadowsQuality:AddGroup({Source=l}):AddSlider({Label="Softness",Min=0,Max=1,Step=0.01,Config={"Lighting","ShadowSoftness","Value"}});l=W.ShadowsQuality:AddToggle({Label="Lighting Style",Config={"Lighting","LightingStyle","Enabled"}});W.ShadowsQuality:AddGroup({Source=l}):AddDropdown({Label="Style",Options={"Realistic","Soft"},Config={"Lighting","LightingStyle","Value"}});l=W.ShadowsQuality:AddToggle({Label="Shadow Color",Config={"Lighting","ShadowColor","Enabled"}});W.ShadowsQuality:AddColor({Row=l.Row,Config={"Lighting","ShadowColor","Value"},Animatable=true});W.ShadowsQuality:AddToggle({Label="Prioritize Lighting Quality",Config={"Lighting","PrioritizeLightingQuality"}});l=W.AmbientColors:AddToggle({Label="Ambient Colors",Config={"Lighting","Ambient","Enabled"}});W.AmbientColors:AddColor({Row=l.Row,Tooltip="Indoor ambient color.",Config={"Lighting","Ambient","Indoor"},Animatable=true});W.AmbientColors:AddColor({Row=l.Row,Tooltip="Outdoor ambient color.",Config={"Lighting","Ambient","Outdoor"},Animatable=true});l=W.AmbientColors:AddToggle({Label="Color Shift",Config={"Lighting","ColorShift","Enabled"}});W.AmbientColors:AddColor({Row=l.Row,Tooltip="Top color shift.",Config={"Lighting","ColorShift","Top"},Animatable=true});W.AmbientColors:AddColor({Row=l.Row,Tooltip="Bottom color shift.",Config={"Lighting","ColorShift","Bottom"},Animatable=true});l=W.AmbientColors:AddToggle({Label="Environment Diffuse Scale",Config={"Lighting","EnvironmentDiffuseScale","Enabled"}});W.AmbientColors:AddGroup({Source=l}):AddSlider({Label="Diffuse Scale",Min=0,Max=1,Step=0.01,Config={"Lighting","EnvironmentDiffuseScale","Value"}});l=W.AmbientColors:AddToggle({Label="Environment Specular Scale",Config={"Lighting","EnvironmentSpecularScale","Enabled"}});W.AmbientColors:AddGroup({Source=l}):AddSlider({Label="Specular Scale",Min=0,Max=1,Step=0.01,Config={"Lighting","EnvironmentSpecularScale","Value"}});l=W.FogAtmosphere:AddToggle({Label="Fog",Config={"Lighting","Fog","Enabled"}});W.FogAtmosphere:AddColor({Row=l.Row,Config={"Lighting","Fog","Color"},Animatable=true});local N=W.FogAtmosphere:AddGroup({Source=l});N:AddSlider({Label="Fog Start",Min=0,Max=10000,Config={"Lighting","Fog","Start"}});N:AddSlider({Label="Fog End",Min=0,Max=10000,Config={"Lighting","Fog","End"}});I(W.FogAtmosphere);end;end
 tbl17.i1 = function()
 local i1 = tbl17.cache.i1
 if not i1 then
@@ -78760,7 +78806,7 @@ do
 
 
 
-local function recorderBuild(ctx)
+local recorderBuild = LPH_NO_VIRTUALIZE(function(ctx)
 local P, RS = game:GetService("Players"), game:GetService("RunService")
 local lp = P.LocalPlayer
 local DIR = "LxY_records"
@@ -78957,7 +79003,7 @@ pcall(stop)
 for _, c in conns do pcall(function() c:Disconnect() end) end
 end
 return M
-end
+end)
 local okRec, recorder = pcall(function()
 local config = tbl17.bG()
 return recorderBuild({
@@ -78981,6 +79027,119 @@ K.Recorder = recorder
 K.onUnload(function() pcall(recorder.Destroy) end)
 else
 KQ("[Kicia Rebuild] Match recorder failed to load: " .. tostring(recorder))
+end
+end
+
+
+do
+
+
+local floorBuild = LPH_NO_VIRTUALIZE(function(ctx)
+local M = { Count = 0, Queued = 0 }
+local MIN_SIZE = 8 
+local BUDGET = 0.0015 
+
+local saved, queue, first, last = {}, {}, 1, 0
+local conns, on, strength, closed = {}, false, 0, false
+local function isFloor(part)
+local size = part.Size
+if size.X < MIN_SIZE and size.Z < MIN_SIZE and size.Y < MIN_SIZE then return false end
+if part.Transparency >= 0.5 or not part.Anchored then return false end
+if part:IsA("Terrain") or part.Material == Enum.Material.Neon or part.Material == Enum.Material.ForceField then return false end
+local cf = part.CFrame 
+local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+if math.abs(r.X) * size.X + math.abs(u.X) * size.Y + math.abs(l.X) * size.Z < MIN_SIZE then return false end
+if math.abs(r.Z) * size.X + math.abs(u.Z) * size.Y + math.abs(l.Z) * size.Z < MIN_SIZE then return false end
+local camera = workspace.CurrentCamera
+if camera and part:IsDescendantOf(camera) then return false end
+local model = part:FindFirstAncestorOfClass("Model")
+while model do 
+if model:FindFirstChildOfClass("Humanoid") then return false end
+model = model:FindFirstAncestorOfClass("Model")
+end
+return true
+end
+local function add(part)
+if part:IsA("BasePart") then
+last += 1
+queue[last] = part
+end
+end
+local function giveBack(part)
+local was = saved[part]
+if was ~= nil then
+saved[part] = nil
+M.Count -= 1
+pcall(function() part.Reflectance = was end)
+end
+end
+local function work()
+local stop = os.clock() + BUDGET
+while first <= last do
+local part = queue[first]
+queue[first] = nil
+first += 1
+if saved[part] == nil and part:IsDescendantOf(workspace) then
+local ok, floor = pcall(isFloor, part)
+if ok and floor then
+saved[part] = part.Reflectance
+M.Count += 1
+part.Reflectance = strength
+end
+end
+if os.clock() > stop then break end
+end
+if first > last then first, last = 1, 0 end
+M.Queued = last - first + 1
+end
+local function stop()
+on = false
+for _, c in conns do c:Disconnect() end
+conns, queue, first, last = {}, {}, 1, 0
+for part in table.clone(saved) do giveBack(part) end
+end
+local function start()
+on = true
+conns = {
+workspace.DescendantAdded:Connect(add),
+workspace.DescendantRemoving:Connect(giveBack), 
+game:GetService("RunService").Heartbeat:Connect(work),
+}
+for _, d in workspace:GetDescendants() do add(d) end
+end
+local function update()
+if closed then return end
+local s = math.clamp(tonumber(ctx.strength()) or 0.12, 0, 1)
+if s ~= strength then
+strength = s
+for part in saved do part.Reflectance = s end
+end
+local want = ctx.enabled() == true
+if want and not on then start() elseif on and not want then stop() end
+end
+ctx.changed(update)
+update()
+function M.Destroy()
+closed = true
+stop()
+end
+return M
+end)
+local okFloor, floor = pcall(function()
+local config = tbl17.bG()
+return floorBuild({
+enabled = function() return config.Data.FloorReflection.Enabled end,
+strength = function() return config.Data.FloorReflection.Strength end,
+changed = function(callback)
+for _, key in { "Enabled", "Strength" } do K.track(config:GetPropertyChangedSignal({ "FloorReflection", key }):Connect(callback)) end
+end,
+})
+end)
+if okFloor then
+K.FloorReflection = floor
+K.onUnload(function() pcall(floor.Destroy) end)
+else
+KQ("[Kicia Rebuild] Floor reflection failed to load: " .. tostring(floor))
 end
 end
 
@@ -79263,7 +79422,7 @@ end
 local function roundDelayLog(message)
 pcall(function()
 if appendfile ~= nil then
-local path = "kiciarebuild/logs/round_delay.log"
+local path = "LxY/logs/round_delay.log"
 local line = string.format("%s %.1f %s\n", os.date("%H:%M:%S"), os.clock(), message)
 
 if isfile(path) then appendfile(path, line) else writefile(path, line) end
@@ -80471,7 +80630,7 @@ local v120 = v119.new()
 local tbl18 = {
 _trove = v120,
 _store = v115.new({
-SavePath = "kiciarebuild/rivals/movement_recorder",
+SavePath = "LxY/rivals/movement_recorder",
 CurrentVersion = 1,
 Serialize = v116.encode,
 Deserialize = v116.decode,
@@ -82548,17 +82707,17 @@ K.Mark("bootstrap + main")
 
 
 local GlobalTrove = tbl17.n()
-tbl17.w().ensureStorageDirectories("kiciarebuild/rivals")
+tbl17.w().ensureStorageDirectories("LxY/rivals")
 tbl17.w().ensureStorageDirectories(K.AccountDir)
 
 
 do
 local isfile_, isfolder_, listfiles_, readfile_, writefile_ =
 K.fn("isfile"), K.fn("isfolder"), K.fn("listfiles"), K.fn("readfile"), K.fn("writefile")
-local marker = "kiciarebuild/rivals/.account_migrated"
+local marker = "LxY/rivals/.account_migrated"
 if isfile_ and isfolder_ and listfiles_ and readfile_ and writefile_ and not isfile_(marker) then
 pcall(function()
-local legacy = "kiciarebuild/rivals/configs"
+local legacy = "LxY/rivals/configs"
 if isfolder_(legacy) then
 for _, path in ipairs(listfiles_(legacy)) do
 local name = tostring(path):match("[^/\\]+$")
@@ -82567,17 +82726,17 @@ pcall(function() writefile_(K.AccountDir .. "/configs/" .. name, readfile_(path)
 end
 end
 end
-if isfile_("kiciarebuild/rivals/general.json") then
-writefile_(K.AccountDir .. "/general.json", readfile_("kiciarebuild/rivals/general.json"))
+if isfile_("LxY/rivals/general.json") then
+writefile_(K.AccountDir .. "/general.json", readfile_("LxY/rivals/general.json"))
 end
 writefile_(marker, K.AccountId)
 end)
 end
 end
-tbl17.w().ensureStorageDirectories("kiciarebuild/fonts")
-tbl17.w().ensureStorageDirectories("kiciarebuild/cache")
+tbl17.w().ensureStorageDirectories("LxY/fonts")
+tbl17.w().ensureStorageDirectories("LxY/cache")
 for _, sub in ipairs({ "cosmetics/states", "crosshair_textures", "esp_images", "movement_recorder" }) do
-tbl17.w().ensureStorageDirectories("kiciarebuild/rivals/" .. sub)
+tbl17.w().ensureStorageDirectories("LxY/rivals/" .. sub)
 end
 
 
@@ -82629,12 +82788,12 @@ end
 return nil
 end
 if K.LithiumLogo == nil then
-K.LithiumLogo = tryPath("kiciarebuild/ly_logo.png", logoData)
-or tryPath(string.format("kiciarebuild/ly_logo_%d.png", math.random(100000, 999999)), logoData)
+K.LithiumLogo = tryPath("LxY/ly_logo.png", logoData)
+or tryPath(string.format("LxY/ly_logo_%d.png", math.random(100000, 999999)), logoData)
 end
 if K.LithiumLogoY == nil then
-K.LithiumLogoY = tryPath("kiciarebuild/ly_logo_y.png", logoYData)
-or tryPath(string.format("kiciarebuild/ly_logo_y_%d.png", math.random(100000, 999999)), logoYData)
+K.LithiumLogoY = tryPath("LxY/ly_logo_y.png", logoYData)
+or tryPath(string.format("LxY/ly_logo_y_%d.png", math.random(100000, 999999)), logoYData)
 end
 end
 return K.LithiumLogo
@@ -89159,7 +89318,7 @@ end
 
 local HttpS = game:GetService("HttpService")
 local folded
-local function foldFile() return (K.AccountDir or "kiciarebuild") .. "/wheel_folded.json" end
+local function foldFile() return (K.AccountDir or "LxY") .. "/wheel_folded.json" end
 local function loadFolded()
 if folded ~= nil then return folded end
 folded = {}
@@ -90954,7 +91113,7 @@ end)()
 
 
 do
-local ok0, err0 = pcall(function()
+local ok0, err0 = pcall(LPH_NO_VIRTUALIZE(function() 
 local RunService = game:GetService("RunService")
 local SKIN = "Nebula Butterfly"
 local PARTS = { "RightArm", "LeftArm", "BodyPrimary", "BackPrimary", "FrontPrimary" }
@@ -91105,10 +91264,10 @@ Inspect2 = { { 0, "SecondInspect" }, { 3.617, "Handling2" } },
 }
 local sndAsset = {}
 task.spawn(function()
-pcall(makefolder, "kiciarebuild")
+pcall(makefolder, "LxY")
 for name, text in SND64 do
 local okS, asset = pcall(function()
-local path = "kiciarebuild/nebula_snd_" .. name .. ".ogg"
+local path = "LxY/nebula_snd_" .. name .. ".ogg"
 local sbuf = buffer.create(#text * 3 // 4 + 3)
 local sn = 0
 for i = 1, #text, 4 do
@@ -91274,7 +91433,7 @@ end
 for i = 1, 5 do joints[i].Transform = mine[i] end
 end)
 if K and K.track then K.track(conn) end
-end)
+end))
 if not ok0 then KQ("Nebula Butterfly animations: " .. tostring(err0)) end
 end
 
@@ -91283,7 +91442,7 @@ end
 
 
 do
-local ok0, err0 = pcall(function()
+local ok0, err0 = pcall(LPH_NO_VIRTUALIZE(function() 
 local RunService = game:GetService("RunService")
 local SoundService, Debris = game:GetService("SoundService"), game:GetService("Debris")
 local SKIN = "Champions 2024 Phantom"
@@ -91413,10 +91572,10 @@ end
 
 local sndAsset = {}
 task.spawn(function()
-pcall(makefolder, "kiciarebuild")
+pcall(makefolder, "LxY")
 for name, text in SND64 do
 local okS, asset = pcall(function()
-local path = "kiciarebuild/phantom_snd_" .. name .. ".ogg"
+local path = "LxY/phantom_snd_" .. name .. ".ogg"
 local sbuf, sn = decode(text)
 local bytes = buffer.readstring(sbuf, 0, sn)
 if not (isfile(path) and #readfile(path) == sn) then writefile(path, bytes) end
@@ -91652,7 +91811,7 @@ if K.PhantomPosed then K.PhantomPosed(vm) end
 end
 end)
 if K and K.track then K.track(conn) end
-end)
+end))
 if not ok0 then KQ("Champions 2024 Phantom animations: " .. tostring(err0)) end
 end
 
@@ -91666,7 +91825,7 @@ end
 
 
 do
-local ok0, err0 = pcall(function()
+local ok0, err0 = pcall(LPH_NO_VIRTUALIZE(function() 
 local RunService = game:GetService("RunService")
 local SoundService, Debris = game:GetService("SoundService"), game:GetService("Debris")
 local PACKS = {
@@ -91761,10 +91920,10 @@ end
 
 local sndAsset = {}
 task.spawn(function()
-pcall(makefolder, "kiciarebuild")
+pcall(makefolder, "LxY")
 for name, text in SND64 do
 local okS, asset = pcall(function()
-local path = "kiciarebuild/kasbah_" .. name .. ".ogg"
+local path = "LxY/kasbah_" .. name .. ".ogg"
 local sbuf, sn = decode(text)
 if not (isfile(path) and #readfile(path) == sn) then writefile(path, buffer.readstring(sbuf, 0, sn)) end
 return getcustomasset(path)
@@ -92204,7 +92363,7 @@ end
 end
 end)
 if K and K.track then K.track(conn) end
-end)
+end))
 if not ok0 then KQ("Kasbah skins: " .. tostring(err0)) end
 end
 
@@ -92331,11 +92490,11 @@ end
 local isd, mkf = K.fn("isfolder"), K.fn("makefolder")
 if mkf then
 pcall(function()
-if not (isd and isd("kiciarebuild")) then mkf("kiciarebuild") end
+if not (isd and isd("LxY")) then mkf("LxY") end
 end)
 end
-result = try("kiciarebuild/ly_icon_" .. key .. ".png")
-or try(string.format("kiciarebuild/ly_icon_%s_%d.png", key, math.random(100000, 999999)))
+result = try("LxY/ly_icon_" .. key .. ".png")
+or try(string.format("LxY/ly_icon_%s_%d.png", key, math.random(100000, 999999)))
 or try("ly_icon_" .. key .. ".png")
 end)
 end
@@ -92415,10 +92574,10 @@ pcall(function()
 local wrf, gca = K.fn("writefile"), K.fn("getcustomasset") or K.fn("getsynasset")
 if not (wrf and gca) then return end
 local mkf, isd = K.fn("makefolder"), K.fn("isfolder")
-if mkf and isd and not isd("kiciarebuild") then mkf("kiciarebuild") end
+if mkf and isd and not isd("LxY") then mkf("LxY") end
 local isf, rdf = K.fn("isfile"), K.fn("readfile")
 local data = decode(b64)
-local path = "kiciarebuild/" .. name
+local path = "LxY/" .. name
 local intact = false
 if isf and rdf then
 local okc, good = pcall(function() return isf(path) and #rdf(path) == #data end)
@@ -93319,10 +93478,10 @@ MD3.LYRequire = requireModule
 MD3.ValBarIcon = {}
 MD3.ValMissing = {}
 do
-local ok0, err0 = pcall(function()
+local ok0, err0 = pcall(LPH_NO_VIRTUALIZE(function() 
 local RunService, SoundService, Debris = game:GetService("RunService"), game:GetService("SoundService"), game:GetService("Debris")
 local AssetService = game:GetService("AssetService")
-local DIR = "kiciarebuild/skins/"
+local DIR = "LxY/skins/"
 local LIST = {
 { "AK-47 Night Redtide", "Assault Rifle", "ak47_night_redtide" },
 { "AK117 School Girl", "Assault Rifle", "ak117_school_girl" },
@@ -93538,6 +93697,10 @@ local PACK_URL = "https://raw.githubusercontent.com/kylekyle10334-cmd/kk/main/sk
 local STAMPS = DIR .. "_packs/"
 local net = { packs = {}, busy = {}, told = {} }
 for id, hash, size in string.gmatch([[
+aeris_knife_blue 1d1a5b78cb 1189981
+aeris_knife_pink 5f84d72825 1194144
+aeris_knife_purple d7bb46fb53 1161403
+aeris_knife_red 45a063951a 1207502
 ak117_school_girl 3783a8db03 2640947
 ak47_night_redtide 5f25140859 745697
 aks74u_electro f4bc329a4e 2896842
@@ -93571,8 +93734,8 @@ codm_locus_demonic 55af8b84b2 1865572
 codm_moonstone b011099854 923450
 default_knife 477119e0ad 272766
 doombringer_sheriff a571870bf3 1317942
-dual_ffar_mythic bd20c78714 2906377
-dual_static_hv_mythic f9babcb588 6221653
+dual_ffar_mythic 2800582f40 2906376
+dual_static_hv_mythic 0475d8dc5d 6221649
 elderflame_dagger ab9032ba71 425460
 elderflame_operator abb9ee7b3d 1415473
 elderflame_vandal 46de7d62d4 1602248
@@ -93604,6 +93767,7 @@ kar98k_misty_crown 9f72788f3e 1552698
 kilo141_anime 36bf05bd15 1633890
 knights_pact_katana c7d6d6075b 1524136
 krig6_ice_dragon db41b3012a 7684318
+krig6_ice_drake 06fc63a3c4 7383790
 kuronami_marshal f8a7e59b4e 1018067
 kuronami_no_yaiba 8ce54eb24b 1330005
 kuronami_sheriff 5671c1826f 1837554
@@ -93626,8 +93790,9 @@ mystbloom_kunai be66f5e1cd 407730
 neo_frontier_sheriff 6849736c0b 1654779
 neptune_vandal b87c44ff1a 958911
 octopus_shotgun f762c29bc9 2593717
+oden_divine_smite a745196f50 4242186
 oni_bucky 54370d1673 867062
-oni_claw 19cfa08d72 545167
+oni_claw 935046c755 451541
 oni_katana 0b92b9c069 908109
 oni_vandal_gold b522e23a70 1791793
 oni_vandal_green 078cae3a81 1640832
@@ -93640,6 +93805,7 @@ overdrive_bucky 974a533e96 1739020
 overdrive_vandal 4af488dfff 941942
 phantom 3f9ae66b6a 823466
 phaseguard_vandal 9939f5c40b 2005422
+prelude_operator 87fee2070c 1308459
 prelude_vandal 07a5906ae1 2118023
 prime3_bulldog 3e7fb7509b 1101807
 prime3_bulldog_cyan 14b84afe3d 985957
@@ -93682,7 +93848,7 @@ reaver_guardian 355920f964 889096
 reaver_karambit d47712ad2c 376740
 reaver_knife eb79655745 328798
 reaver_phantom a55e6e6981 721579
-reaver_vandal 9fa4e843a0 1036385
+reaver_vandal 8c5c6f7d52 3406254
 recon_balisong 7bbdf90630 499048
 recon_phantom b4b3e948fb 1871248
 recon_phantom_blue f468966631 1789606
@@ -93694,6 +93860,12 @@ reverie_marshal 2ed048116b 1293967
 reverie_phantom 6d2a1dee37 1321480
 rgx_11z_pro_blade 6dfc21887f 590185
 rgx_11z_pro_firefly 0414ad1c64 901681
+rgx_karambit d6ad0f84e6 644555
+rgx_stinger 8853bba677 1157939
+rgx_vandal_blue 1aac730e0c 1391179
+rgx_vandal_green 3a916900fe 1459745
+rgx_vandal_red 920e1b092c 1423750
+rgx_vandal_yellow f11a2cbf98 1447511
 rogue_bandit 379acaa2c7 967805
 rogue_vandal a72f3f205d 2377714
 sheriff 4521f000c5 577656
@@ -93709,9 +93881,10 @@ sovereign_sword 54c2d45aa8 339954
 spectre c5985c831d 922818
 sylph_blessing_smg 4a80141f4a 7163223
 tang_sword 35d0432c00 622924
-turbo_shotgun b5e7c84915 2988006
+turbo_shotgun 813019314e 2944416
 vandal 803f4aa4ae 894685
 vct_2026_sigil 3d575a41da 668368
+velocity_karambit 255e39ee05 374366
 venturi_knife 64d4672874 331296
 venturi_knife_xeno 9631bb6929 348142
 venturi_vandal 2c29303f8c 1398936
@@ -93723,7 +93896,7 @@ _hands_clay ce90102fe2 548703
 _hands_clove 2b42d754c9 558041
 _hands_default a1491cb8b9 529707
 _hands_fade 2c949962cb 768203
-_hands_hush cf2d415751 562761
+_hands_hush c464e9f40c 562740
 _hands_neon e9463ea7ee 438679
 _hands_ruina c31aff3db6 433224
 _hands_sage c7f3fbf0b4 476755
@@ -93747,7 +93920,7 @@ _kill_recon 64db16b7a1 268370
 _kill_singularity 7822e05449 307235
 _kill_solarstride fc8b9930d1 291939
 _kill_xenohunter a7cfcecb21 198367
-_base ae4a53009c 899163
+_base 3928dd758d 965380
 ]], "(%S+) (%S+) (%d+)") do
 net.packs[id] = { hash = hash, size = tonumber(size) }
 end
@@ -93763,7 +93936,7 @@ local DIST_BASE = { 1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 2
 local DIST_MORE = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13 }
 
 local FAST = 10
-local codes = LPH_NO_VIRTUALIZE(function(lengths, count)
+local function codes(lengths, count)
 local many, start, code = table.create(16, 0), {}, 0
 for i = 1, count do many[lengths[i] + 1] += 1 end
 many[1] = 0
@@ -93789,9 +93962,9 @@ end
 end
 end
 return { fast = fast, slow = slow }
-end)
+end
 local fixedA, fixedB
-local inflate = LPH_NO_VIRTUALIZE(function(src, at, stop, size, state) 
+local function inflate(src, at, stop, size, state) 
 local out, pos = buffer.create(size), 0
 local hold, have = 0, 0 
 local readu8, writeu8, band, rshift, lshift = buffer.readu8, buffer.writeu8, bit32.band, bit32.rshift, bit32.lshift
@@ -93897,8 +94070,8 @@ end
 until last == 1
 if pos ~= size then error("pack has the wrong size") end
 return out
-end)
-local undo = LPH_NO_VIRTUALIZE(function(e, size, step, state) 
+end
+local function undo(e, size, step, state) 
 local out, n, k = buffer.create(size), size // 2, step // 2
 for i = 0, n - 1 do
 local v = buffer.readu8(e, i) + buffer.readu8(e, n + i) * 256
@@ -93907,7 +94080,7 @@ buffer.writeu16(out, i * 2, v % 65536)
 if i % 4096 == 0 then rest(state) end
 end
 return out
-end)
+end
 local function folders(path)
 local mk, isd = K.fn("makefolder"), K.fn("isfolder")
 local at = 0
@@ -94004,6 +94177,204 @@ if net.packs[row[3]] and not isf(DIR .. row[3] .. "/skin.json") then short = tru
 end
 if short then need("_base", "_kill/kill.json") end
 end
+
+local CHARMS = [=[
+aeris_knife_blue=R_Body_B_J|-.0092,.4694,-.0041,.0124,-.9936,-.1125,.7961,.0778,-.6002,.6051,-.0821,.7919
+aeris_knife_pink=R_Body_B_J|-.0092,.4694,-.0041,.0124,-.9936,-.1125,.7961,.0778,-.6002,.6051,-.0821,.7919
+aeris_knife_purple=R_Body_B_J|-.0092,.4694,-.0041,.0124,-.9936,-.1125,.7961,.0778,-.6002,.6051,-.0821,.7919
+aeris_knife_red=R_Body_B_J|-.0092,.4694,-.0041,.0124,-.9936,-.1125,.7961,.0778,-.6002,.6051,-.0821,.7919
+ak117_school_girl=tag_weapon|-.0945,.1476,-.0195,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
+ak47_night_redtide=v_weapon.ak47_parent|-.0927,.1328,-.3843,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
+aks74u_electro=tag_sling|-.0662,.3528,-.9,-.9971,-.0005,-.0755,.0015,.9997,-.0254,.0755,-.0254,-.9968
+an94_gf=tag_weapon|-.0855,.0903,.0136,-.9996,-.0234,-.0148,-.0232,.9997,-.0123,.0151,-.0119,-.9998
+araxys_bulldog=Root2|-.06,-.0809,.1491,-.9987,-.0199,-.0469,-.0193,.9997,-.0121,.0472,-.0112,-.9988
+araxys_melee=Root2|.0133,.074,.2779,.215,.8633,.4565,-.748,.4461,-.4913,-.6279,-.2358,.7417
+araxys_operator=Root2|-.0749,.1425,-.2869,-.9998,-0,-.0174,0,1,-.0014,.0174,-.0014,-.9998
+araxys_shorty=Root2|-.0858,.0826,-.4339,-.9994,.0156,.0299,.0164,.9995,.0275,-.0294,.028,-.9992
+arcane_sheriff=Mag_Holder|-.116,-.025,-.0211,-.9965,-.0337,.0759,-.0411,.9943,-.0984,-.0721,-.1012,-.9922
+bandit=Root2|-.0729,.1176,-.8386,-.9964,.0446,-.0722,.0401,.9972,.0629,.0748,.0598,-.9954
+blackthorn_blades=r_blade|.0303,.6842,-.053,-.3588,-.7064,.6101,-.1692,-.5936,-.7868,.918,-.3855,.0935
+blade_of_serket_level1=Root2|-.0079,-.1055,.4435,.271,.9339,.2332,-.2981,.3118,-.9022,-.9153,.175,.3629
+blade_of_serket_level2=Root2|-.0071,-.1011,.4428,.2911,.928,.2324,-.2938,.3179,-.9014,-.9105,.1941,.3652
+blastx_knife=WeaponADS|.1137,-.0169,-.2177,-.6146,-.3784,.6921,.0493,-.8941,-.4451,.7873,-.2394,.5682
+broken_blade_of_the_ruined_king=Root2|-.056,-.6199,-.3768,.4418,-.8968,.0231,-.0476,-.0491,-.9977,.8958,.4397,-.0644
+bucky=Root2|-.1277,.1596,-.0417,-.9976,.0465,-.0505,.0464,.9989,.0042,.0506,.0018,-.9987
+bulldog=Root2|-.0893,.1549,-.5249,-.9987,-.0199,-.0469,-.0193,.9997,-.0121,.0472,-.0112,-.9988
+champions_2021_vandal=Root|-.0737,.1515,-.423,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+champions_2022_butterfly=def_r_handle|.1061,-.0703,.1356,.0726,.5262,.8473,-.9583,-.1985,.2054,.2763,-.8269,.4899
+champions_2024_blade=Root|-.1755,-.0175,.212,1,-0,-0,0,1,-0,0,0,1
+champions_2026_phantom=Root|-.0593,.0737,-.5266,-.9983,.0381,-.0443,.0384,.9992,-.0052,.044,-.0069,-.999
+champions_fan=joint14_jnt|.1286,.733,-.1272,.1685,.8439,.5094,.0921,-.528,.8442,.9814,-.0953,-.1667
+champions_karambit=Root|.0457,.4428,.0221,-.7593,-.379,.529,-.0442,-.7811,-.6229,.6493,-.4963,.5763
+champions_phantom=Root2|-.0905,-.0507,-.4906,-.9983,.0381,-.0441,.0384,.9992,-.0053,.0439,-.007,-.999
+classic=Root2|-.0604,.0965,-.7783,-.9973,.028,-.068,.0232,.9973,.0699,.0697,.0681,-.9952
+codm_ak47_candy=v_weapon.ak47_parent|-.1404,.2265,-.1073,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
+codm_dlq33_holidays=tag_weapon|-.1818,-.1681,.5578,-1,-0,-0,-0,1,0,0,-0,-1
+codm_karambit=Root2|.0301,.3619,-.0478,-.7593,-.3789,.5291,-.0443,-.7811,-.6229,.6492,-.4964,.5763
+codm_krm_glorious_blaze=Root|-.0826,.1128,.2457,-.9987,.0082,-.0506,.0081,1,.0022,.0506,.0018,-.9987
+codm_locus_demonic=tag_weapon|-.1169,-.0824,.3853,-1,-0,-0,-0,1,0,0,-0,-1
+codm_moonstone=Root2|-.002,-.5069,.0575,.0123,-.9834,-.181,.7961,.1192,-.5933,.6051,-.1368,.7844
+default_knife=WeaponADS|.1392,-.0066,-.2098,-.6146,-.3784,.6921,.0493,-.8941,-.4451,.7873,-.2394,.5682
+doombringer_sheriff=Root1|-.1091,.1949,-.1515,-.9974,-.053,.0483,-.0568,.995,-.082,-.0437,-.0846,-.9955
+dual_ffar_mythic=bone_67|-.0732,.5895,.0709,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
+dual_static_hv_mythic=ump45-root001|-.1361,.4302,-.0029,-.8258,.5489,.1295,.5457,.8356,-.0621,-.1423,.0194,-.9896
+elderflame_dagger=Root2|.0319,-.409,-.1192,.0123,-.9834,-.181,.7961,.1192,-.5933,.6051,-.1368,.7844
+elderflame_operator=Root2|-.0758,.0867,-.5601,-.9998,-0,-.0174,0,1,-.0014,.0174,-.0014,-.9998
+elderflame_vandal=Root2|-.1432,.1834,-.2449,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+exo_edge=sword_holo_illuminated|-.0303,.4417,-.2227,-.2768,.8606,.4274,.414,-.2946,.8613,.8672,.4154,-.2747
+forsaken_classic_gold=Root|-.0523,.1083,-.817,-.9968,.0441,-.0668,.0403,.9976,.0571,.0691,.0542,-.9961
+forsaken_operator_gold=Root|-.0889,-.0447,-.3229,-.9998,-0,-.0174,0,1,-.0014,.0174,-.0014,-.9998
+forsaken_ritual_blade=Root2|-.0035,-.4844,-.0082,.0123,-.9834,-.181,.7961,.1192,-.5933,.6051,-.1368,.7844
+forsaken_vandal=Root2|-.0708,-.0461,-.4567,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+forsaken_vandal_gold=Root|-.0709,-.0371,-.4567,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+gaia_s_vengeance_vandal=Root2|-.0932,.0317,-.6538,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+gaia_s_wrath=Root2|.0475,-.4278,.1097,.92,-.3715,-.1252,.2802,.8466,-.4526,.2742,.3813,.8829
+ghost=Root2|-.0562,.0645,-.6976,-.9964,.0446,-.0722,.0401,.9972,.0629,.0748,.0598,-.9954
+glitchpop_bulldog=Root|-.1288,.221,-.0327,-.9996,-.0234,-.0148,-.0232,.9997,-.0123,.0151,-.0119,-.9998
+glitchpop_dagger=WeaponADS|-.1379,-.0053,.394,.6051,-.1368,.7844,-.0123,.9834,.181,-.7961,-.1192,.5933
+glitchpop_frenzy=Root2|-.0039,-.2985,.2359,-.4013,-.9147,-.0472,-.9022,.3859,.1928,-.1581,.1199,-.9801
+glitchpop_vandal=Root2|-.0822,.1749,-.2906,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+grau556_dragon_fury=b_Root_WEAPON|-.1386,.0654,-.4086,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
+guardian=Root2|-.1039,.2614,-.3804,-.9987,-.0199,-.0469,-.0195,.9998,-.0083,.0471,-.0074,-.9989
+hg40_fortress=Weapon|-.0699,-.2133,.3056,-.9971,-.0005,-.0755,.0015,.9997,-.0254,.0755,-.0254,-.9968
+icr1_gilded=tag_weapon|-.0928,-.0478,-.4157,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
+icr_wisteria=tag_weapon|-.0751,-.0603,-.4465,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
+infantry_ghost=weapon_bone|-.102,.1032,-.832,-.9973,.028,-.068,.0232,.9973,.0699,.0697,.0681,-.9952
+infantry_guardian=weapon_bone|-.1109,.2046,-.7152,-.9996,-.0234,-.0148,-.0232,.9997,-.0123,.0151,-.0119,-.9998
+infantry_spectre=weapon_bone|-.0819,.2551,.0385,-.9971,-.0005,-.0755,.0015,.9997,-.0254,.0755,-.0254,-.9968
+ion_vandal=body|-.0935,.1356,-.228,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
+iridian_thorn_blade=Root2|-.1164,-.2013,.4381,.1621,.9853,-.0545,-.3806,.0115,-.9247,-.9104,.1706,.3768
+joy_hammer_sniper=tag_weapon|-.156,-.2915,.1259,-1,-0,-0,-0,1,0,0,-0,-1
+kar98k_misty_crown=Bone|-.1177,.1818,-.9276,-1,-0,-0,-0,1,0,0,-0,-1
+kilo141_anime=Gun_bone|-.0234,-.1155,-.0383,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
+knights_pact_katana=weapon_bone|.27,.6223,.0062,1,0,-0,-0,1,0,0,-0,1
+krig6_ice_dragon=1234|-.0736,-.4077,.2364,-.9993,.0343,-.012,.0343,.9994,-.0019,.0119,-.0023,-.9999
+krig6_ice_drake=main|-.0792,.2961,.0479,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
+kuronami_marshal=Root2|-.0825,.1516,-.3618,-.9997,-.0007,-.024,-.0007,1,-.0005,.024,-.0005,-.9997
+kuronami_no_yaiba=Chain_jnt_1|.0041,.6325,.1799,-.9179,.3855,-.094,-.1688,-.5937,-.7868,-.3591,-.7064,.61
+kuronami_sheriff=mag_holder|.0895,-.0179,-.0303,.9965,.0337,-.0759,-.0411,.9943,-.0984,.0721,.1012,.9922
+kuronami_spectre=Root2|-.0072,-.212,-.0281,-.9966,-.002,-.082,.001,.9994,-.0359,.082,-.0359,-.996
+kuronami_vandal=Root2|-.0671,.1545,-.2857,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+luna_ghost=Root2|-.0562,.0645,-.6976,-.9964,.0446,-.0722,.0401,.9972,.0629,.0748,.0598,-.9954
+luna_knife=Root2|-.0116,-.492,.2512,.0123,-.9834,-.181,.7961,.1192,-.5933,.6051,-.1368,.7844
+luna_marshal=Root2|-.08,.1604,-.5532,-.9997,-.0007,-.024,-.0007,1,-.0005,.024,-.0005,-.9997
+luna_spectre=Root2|-.0911,-.0153,-.5179,-.9966,-.002,-.082,.001,.9994,-.0359,.082,-.0359,-.996
+luna_vandal=Root2|-.0695,.1313,-.3216,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+lw3_blue=tag_weapon|-.0924,-.2281,.2196,-1,-0,-0,-0,1,0,0,-0,-1
+lw3_red=tag_weapon|-.0924,-.2281,.2196,-1,-0,-0,-0,1,0,0,-0,-1
+m16_t3=Gun_bone|-.103,-.2136,-.0854,-.9996,-.0234,-.0148,-.0232,.9997,-.0123,.0151,-.0119,-.9998
+m4_black_royal=Point002|-.0887,-.079,.1199,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
+m4a1_blackgold=tag_weapon|-.0805,-.1318,-.2658,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
+mac10_banana=tag_weapon|-.0831,.0722,.1304,-.9992,.0396,-.011,.0398,.9991,-.0114,.0105,-.0118,-.9999
+marshal=Root2|-.08,.1604,-.5532,-.9997,-.0007,-.024,-.0007,1,-.0005,.024,-.0005,-.9997
+miseric_rdia_knife=Root2|-.0037,.176,.168,.215,.8633,.4565,-.748,.4461,-.4913,-.6279,-.2358,.7417
+mystbloom_kunai=Root2|.0308,.2136,.1241,-.0493,.8941,.4451,-.7873,.2394,-.5682,-.6146,-.3784,.6921
+neo_frontier_sheriff=Mag_Holder|-.0911,.0062,.0469,-.9974,-.053,.0483,-.0568,.995,-.082,-.0437,-.0846,-.9955
+neptune_vandal=Root2|-.0919,.0232,-.4654,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+octopus_shotgun=tag_weapon|-.0533,.2583,.4939,-.9987,.0082,-.0506,.0081,1,.0022,.0506,.0018,-.9987
+oden_divine_smite=tag_weapon|-.1804,-.1881,-.0109,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
+oni_bucky=weapon_bone|-.0898,.142,-.3119,-.9987,.0082,-.0506,.0081,1,.0022,.0506,.0018,-.9987
+oni_claw=weapon_bone|-.0777,.2798,-.174,.2866,.7644,.5775,-.6616,-.278,.6964,.6929,-.5817,.4261
+oni_katana=weapon_bone|-.0555,-.1148,-.032,-.8565,.4032,-.3222,.4999,.4924,-.7125,-.1286,-.7713,-.6233
+oni_vandal_gold=Root2|-.0657,-.0528,-.5174,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+oni_vandal_green=Root2|-.0657,-.0528,-.5174,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+oni_vandal_red=Root2|-.0657,-.0528,-.5174,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+oni_vandal_white=Root2|-.0657,-.0528,-.5174,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+onimaru_kunitsuna=Root|.1398,-.0414,.4745,1,0,-0,-0,1,0,0,-0,1
+operator=Root2|-.0825,-.0021,-.4634,-.9998,-0,-.0174,0,1,-.0014,.0174,-.0014,-.9998
+origin_vandal=Root2|-.0867,.0099,-.6689,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+overdrive_bucky=weapon_bone|-.0677,.2073,-.274,-.9987,.0082,-.0506,.0081,1,.0022,.0506,.0018,-.9987
+overdrive_vandal=Root2|-.0702,-.1047,-.5601,-.9987,.0346,-.0365,.0347,.9994,-.002,.0364,-.0033,-.9993
+phantom=Root2|-.0892,-.0314,-.5348,-.9983,.0381,-.0441,.0384,.9992,-.0053,.0439,-.007,-.999
+phaseguard_vandal=Root|-.0748,.225,-.1482,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
+prelude_operator=v_weapon.uid|-.0415,.005,-1.0292,-1,-0,-0,-0,1,0,0,-0,-1
+prelude_vandal=Root|-.0993,-.0002,-.6245,-.9987,.0344,-.0366,.0345,.9994,-.0015,.0365,-.0027,-.9993
+prime3_bulldog=Root|-.0901,.1514,-.4542,-.9987,-.02,-.0468,-.0194,.9997,-.0121,.0471,-.0112,-.9988
+prime3_bulldog_cyan=Root|-.0853,.1449,-.4445,-.9987,-.02,-.0468,-.0194,.9997,-.0121,.0471,-.0112,-.9988
+prime3_bulldog_orange=Root|-.0901,.1514,-.4542,-.9987,-.02,-.0468,-.0194,.9997,-.0121,.0471,-.0112,-.9988
+prime3_bulldog_yellow=Root|-.0901,.1514,-.4542,-.9987,-.02,-.0468,-.0194,.9997,-.0121,.0471,-.0112,-.9988
+prime3_ghost=Root|-.0699,.0707,-.6277,-.9964,.0445,-.0722,.0399,.9972,.0629,.0748,.0598,-.9954
+prime3_ghost_cyan=Root|-.0698,.072,-.634,-.9964,.0445,-.0722,.0399,.9972,.0629,.0748,.0598,-.9954
+prime3_ghost_orange=Root|-.0699,.0707,-.6277,-.9964,.0445,-.0722,.0399,.9972,.0629,.0748,.0598,-.9954
+prime3_ghost_yellow=Root|-.0699,.0707,-.6277,-.9964,.0445,-.0722,.0399,.9972,.0629,.0748,.0598,-.9954
+prime3_knife=Ro_jiont_B|.0238,.2932,-.0189,.2497,.7666,.5916,-.9416,.3348,-.0365,-.2261,-.5479,.8054
+prime3_knife_cyan=Ro_jiont_B|.0238,.2932,-.0189,.2497,.7666,.5916,-.9416,.3348,-.0365,-.2261,-.5479,.8054
+prime3_knife_orange=Ro_jiont_B|.0238,.2932,-.0189,.2497,.7666,.5916,-.9416,.3348,-.0365,-.2261,-.5479,.8054
+prime3_knife_yellow=Ro_jiont_B|.0238,.2932,-.0189,.2497,.7666,.5916,-.9416,.3348,-.0365,-.2261,-.5479,.8054
+prime3_outlaw=Root|-.0681,.1476,-.3221,-.9997,.0248,.0047,.0247,.9995,-.0219,-.0053,-.0217,-.9997
+prime3_outlaw_cyan=Root|-.0675,.1419,-.3522,-.9997,.0248,.0047,.0247,.9995,-.0219,-.0053,-.0217,-.9997
+prime3_outlaw_orange=Root|-.0675,.1419,-.3522,-.9997,.0248,.0047,.0247,.9995,-.0219,-.0053,-.0217,-.9997
+prime3_outlaw_yellow=Root|-.0675,.1419,-.3522,-.9997,.0248,.0047,.0247,.9995,-.0219,-.0053,-.0217,-.9997
+prime3_warden=Root|-.0857,.2711,-.4255,-.999,-.0232,-.037,-.0228,.9997,-.0122,.0373,-.0114,-.9992
+prime3_warden_cyan=Root|-.0752,-.0205,-.5657,-.999,-.0232,-.037,-.0228,.9997,-.0122,.0373,-.0114,-.9992
+prime3_warden_orange=Root|-.0857,.2711,-.4255,-.999,-.0232,-.037,-.0228,.9997,-.0122,.0373,-.0114,-.9992
+prime3_warden_yellow=Root|-.0857,.2711,-.4255,-.999,-.0232,-.037,-.0228,.9997,-.0122,.0373,-.0114,-.9992
+prime_2_0_karambit=Root2|-.0242,-.3719,.0129,.2623,-.9368,-.2316,.965,.2554,.0599,.0031,-.2392,.971
+prime_axe=weapon_bone|.0869,-.4173,.018,.8551,-.4188,.3057,.5165,.7394,-.4319,-.0451,.5272,.8485
+prime_bucky=Root|-.088,.1787,-.0943,-.9987,.0082,-.0506,.0081,1,.0022,.0506,.0018,-.9987
+prime_classic=Root|-.0926,.1385,-.5531,-.9973,.028,-.068,.0232,.9973,.0699,.0697,.0681,-.9952
+prime_kunai=Kunai_WP_Ro_jiont_B|-.0847,-.0074,.077,1,-0,-0,0,1,-0,0,0,1
+prime_spectre=Root|-.0934,.2896,.0435,-.9966,-.0021,-.082,.0009,.9993,-.0361,.082,-.036,-.996
+prime_vandal=Root2|-.0993,.0807,-.6355,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+primordium_vandal=Root|-.0733,-.0228,-.5405,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+primordium_vandal_cobalt=Root|-.0733,-.0228,-.5405,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+primordium_vandal_gold=Root|-.0726,-.0238,-.5391,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+primordium_vandal_venom=Root|-.0726,-.0238,-.5391,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+prism_knife=v_weapon.knife|-.3645,.1525,.0172,.8609,.2128,.4621,-.2733,.9596,.0672,-.4291,-.1842,.8843
+protocol_sheriff=Mag_Holder|-.1144,-.0317,-.0449,-.9967,-.0307,.0756,-.0381,.9944,-.0986,-.0722,-.1012,-.9922
+radiant_crisis_bat=weapon_bone|.0416,.037,.1097,-.2766,.6956,.663,.7205,.6067,-.3359,-.6359,.3848,-.669
+radiant_crisis_bucky=j_pump|-.0927,-.0001,.5002,-.9987,.0082,-.0506,.0081,1,.0022,.0506,.0018,-.9987
+radiant_crisis_bucky_001=j_pump|-.0928,.0027,.5022,-.9987,.0082,-.0506,.0081,1,.0022,.0506,.0018,-.9987
+reaver_ghost=Root2|-.0773,.2008,-1.0383,-.9965,.0444,-.0702,.04,.9972,.0629,.0728,.0598,-.9955
+reaver_guardian=Root|-.0915,.1435,-.2559,-.9996,-.0234,-.0148,-.0232,.9997,-.0123,.0151,-.0119,-.9998
+reaver_karambit=Root2|.0247,.4648,.0453,-.7593,-.3789,.5291,-.0443,-.7811,-.6229,.6492,-.4964,.5763
+reaver_knife=WeaponADS|-.1246,.0222,.4081,.6051,-.1368,.7844,-.0123,.9834,.181,-.7961,-.1192,.5933
+reaver_phantom=Root2|-.0734,.0771,-.5252,-.9983,.0381,-.0441,.0384,.9992,-.0053,.0439,-.007,-.999
+reaver_vandal=weapon_bone|-.0792,.1316,-.1453,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
+recon_balisong=Handle_R|.0056,-.1832,.0478,-.0493,.8941,.4451,-.7873,.2394,-.5682,-.6146,-.3784,.6921
+recon_phantom=Root|-.0721,-.0296,-.5604,-.9983,.0381,-.0443,.0384,.9992,-.0052,.044,-.0069,-.999
+recon_phantom_blue=Root|-.0706,-.05,-.5545,-.9983,.0381,-.0443,.0384,.9992,-.0052,.044,-.0069,-.999
+recon_phantom_green=Root|-.0728,-.0303,-.5635,-.9983,.0381,-.0443,.0384,.9992,-.0052,.044,-.0069,-.999
+recon_phantom_red=Root|-.0708,-.0547,-.5555,-.9983,.0381,-.0443,.0384,.9992,-.0052,.044,-.0069,-.999
+reverie_classic=Root2|-.0604,.1006,-.7531,-.9973,.028,-.068,.0232,.9973,.0699,.0697,.0681,-.9952
+reverie_knife=Root2|.0301,-.4079,.0122,.92,-.3715,-.1253,.2802,.8466,-.4526,.2741,.3812,.8829
+reverie_marshal=Root2|-.08,.1604,-.5532,-.9997,-.0007,-.024,-.0007,1,-.0005,.024,-.0005,-.9997
+reverie_phantom=Root2|-.0892,-.0314,-.5348,-.9983,.0381,-.0441,.0384,.9992,-.0053,.0439,-.007,-.999
+rgx_11z_pro_blade=Handle_Lower_01|.1381,.0635,-.0637,.3312,-.7578,.5622,.2895,.6487,.7038,-.898,-.0704,.4342
+rgx_11z_pro_firefly=Handle_R|.0404,-.185,.0528,-.0493,.8941,.4451,-.7873,.2394,-.5682,-.6146,-.3784,.6921
+rgx_karambit=Root2|.0641,-.0358,-.4723,.6493,-.455,.6095,.7593,.341,-.5543,.0443,.8226,.5669
+rgx_stinger=Root2|-.0969,.1792,-.3628,-.9949,-.0011,-.1012,.0015,.9997,-.0254,.1012,-.0254,-.9945
+rgx_vandal_blue=Root2|-.1161,.2256,-.2754,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+rgx_vandal_green=Root2|-.1161,.2256,-.2754,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+rgx_vandal_red=Root2|-.1161,.2256,-.2754,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+rgx_vandal_yellow=Root2|-.1161,.2256,-.2754,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+rogue_bandit=Root2|-.1719,.2028,-.2911,-.9964,.0446,-.0722,.0401,.9972,.0629,.0748,.0598,-.9954
+rogue_vandal=Root|-.072,.0056,-.3893,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
+sheriff=Mag_Holder|-.1073,-.0332,.0627,-.9965,-.0337,.0759,-.0411,.9943,-.0984,-.0721,-.1012,-.9922
+singularity_butterfly=handle_r_upper|-.0021,.0032,-.052,.0495,-.8938,-.4458,-.7873,.2397,-.5681,.6146,.3791,-.6918
+singularity_sheriff=Skeleton2|-.1143,.1795,-.1532,-.9974,-.053,.0483,-.0568,.995,-.082,-.0437,-.0846,-.9955
+smite_knife=v_weapon.knife|-.3645,.1525,.0172,.8609,.2128,.4621,-.2733,.9596,.0672,-.4291,-.1842,.8843
+sol_vandal=Root2|-.0779,-.0231,.0731,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+solarstride_guardian=Root|-.084,.132,-.3063,-.9987,-.0199,-.0468,-.0195,.9998,-.0084,.047,-.0074,-.9989
+solarstride_knife=Crystal1|.0439,.1911,.8635,-.9274,-.2812,.2466,.2508,-.9567,-.148,.2775,-.0754,.9578
+solarstride_vandal=Root|-.0624,-.0076,-.4931,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+soulstrife_scythe=Root2|.0431,-.4293,.256,.92,-.3715,-.1252,.2802,.8465,-.4526,.2741,.3813,.8829
+sovereign_sword=Root2|.0349,-.4139,.0386,.92,-.3715,-.1253,.2802,.8466,-.4526,.2741,.3812,.8829
+spectre=Root2|-.0911,-.0153,-.5179,-.9966,-.002,-.082,.001,.9994,-.0359,.082,-.0359,-.996
+sylph_blessing_smg=Dummy001|-.3104,.1656,-.2786,-.9971,-.0005,-.0755,.0015,.9997,-.0254,.0755,-.0254,-.9968
+tang_sword=weapon_bone|.2612,.6938,-.2272,1,0,-0,-0,1,0,0,-0,1
+turbo_shotgun=tag_weapon_right|-.1765,-.0362,.6654,-.9987,.0082,-.0506,.0081,1,.0022,.0506,.0018,-.9987
+vandal=Root2|-.0695,.1313,-.3216,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+vct_2026_sigil=Root2|.09,.402,-.3062,-1,0,0,-0,-1,0,0,0,1
+velocity_karambit=Root2|-.0289,-.3617,.0027,.2623,-.9368,-.2316,.965,.2554,.0599,.0031,-.2392,.971
+venturi_knife=Root2|.0202,.2191,.1143,-.0493,.8941,.4451,-.7873,.2394,-.5682,-.6146,-.3784,.6921
+venturi_knife_xeno=Root2|-.0118,.2253,.1191,.215,.8633,.4565,-.748,.4461,-.4913,-.6279,-.2358,.7417
+venturi_vandal=Root2|-.0719,.1541,-.3142,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
+void_holy_sword=Dummy005|-.1642,.0365,-.1793,1,0,-0,-0,1,0,0,-0,1
+wasteland_sheriff=Root2|-.1275,.1959,-.2772,-.9965,-.0337,.0759,-.0411,.9943,-.0984,-.0721,-.1012,-.9922
+xenohunter_knife=Root|.0006,.1769,.1697,.215,.8633,.4565,-.748,.4461,-.4913,-.6279,-.2358,.7417
+yoru_s_stylish_butterfly_comb=Handle_R|-.0023,-.182,.0468,-.0493,.8941,.4451,-.7873,.2394,-.5682,-.6146,-.3784,.6921
+]=]
 local BY, found = {}, 0
 for i, row in LIST do
 local name, weapon, id = row[1], row[2], row[3]
@@ -94053,11 +94424,16 @@ if S.hands and buffer.len(S.hands) ~= frames * 560 then S.hands = nil end
 S.rest = {}
 for b, t in J.rest do S.rest[b] = cf(t) end
 S.scale = J.lim / 32767
+local bone, at = string.match("\n" .. CHARMS, "\n" .. S.id .. "=([^|\n]*)|([^\n]+)")
+if at then
+J.charm = { b = bone ~= "" and bone or nil, at = {} }
+for v in string.gmatch(at, "[^,]+") do table.insert(J.charm.at, tonumber(v)) end
+end
 S.meta = J
 return J
 end
 
-local TAG = "val9" 
+local TAG = "val10" 
 local function buildModel(S, root)
 local source = MD3.LYLookThrough(root, S.weapon)
 if not source then error("source model missing: " .. S.weapon) end
@@ -94144,6 +94520,12 @@ part:SetAttribute("WrapGroup", 0)
 part.CFrame = rp.CFrame * at
 local motor = Instance.new("Motor6D")
 motor.Name, motor.Part0, motor.Part1, motor.C0, motor.Parent = "ValMotor", rp, part, at, part
+if J.meshes[name].frames then 
+local twin = part:Clone()
+twin.Name = name .. "_twin"
+twin.Transparency = 1
+twin.Parent = rig
+end
 part.Parent = rig
 end
 rig.Parent = body
@@ -94157,6 +94539,17 @@ for _, d in list do
 d.Parent = primary
 local p = J.points[d.Name]
 d.CFrame = S.offset * CFrame.new(p[1], p[2], p[3])
+end
+end
+if J.charm then 
+local holder = model:FindFirstChild("_charm_attachment_model", true)
+if holder and not holder:IsDescendantOf(body) then holder.Parent = body end 
+local hook = holder and holder:FindFirstChild("_charm_pivot_attachment", true) or model:FindFirstChild("_charm_pivot_attachment", true)
+if hook then
+local bone = J.charm.b and S.rest[J.charm.b] or CFrame.identity
+hook.CFrame = hook.Parent.CFrame:ToObjectSpace(rp.CFrame) * bone * cf(J.charm.at)
+hook:SetAttribute("NoPhysics", nil)
+hook:SetAttribute("__LYCharm", true)
 end
 end
 model:SetAttribute("__LYBuild", TAG)
@@ -94328,7 +94721,7 @@ end)
 end
 
 local HANDS = DIR .. "_hands/"
-local HAND_FILE = "kiciarebuild/hands_mode.txt"
+local HAND_FILE = "LxY/hands_mode.txt"
 MD3.HandModes = { "Rivals Arms", "Valorant Hands (LxY Skins)", "Valorant Hands (All Weapons)" }
 local hands = { mode = 3 } 
 do
@@ -94338,7 +94731,7 @@ if n and MD3.HandModes[n] then hands.mode = n end
 end
 MD3.GetHandMode = function() return MD3.HandModes[hands.mode] end
 
-local AGENT_FILE = "kiciarebuild/hands_agent.txt"
+local AGENT_FILE = "LxY/hands_agent.txt"
 local AGENTS = { { "Fade", "" }, { "Default Agent", "default/" }, { "Raze", "clay/" }, { "Clove", "clove/" }, { "Hush", "hush/" }, { "Neon", "neon/" }, { "Ruina", "ruina/" }, { "Sage", "sage/" }, { "Vyse", "vyse/" }, { "Yoru", "yoru/" } }
 MD3.HandAgents, hands.agent = {}, 1
 do
@@ -94725,7 +95118,31 @@ local bone = root.Skeleton:FindFirstChild(S.meta.parts[i])
 bones[i] = bone or false
 inverse[i] = bone and bone.CFrame:Inverse()
 end
+local charm, hook = nil, S.meta.charm and vm:FindFirstChild("_charm_pivot_attachment", true)
+if hook and hook:GetAttribute("__LYCharm") and hook.Parent:IsA("BasePart") then
+local k = S.meta.charm.b and table.find(S.meta.parts, S.meta.charm.b)
+if k then charm = { hook = hook, k = k, base = hook.Parent.CFrame:ToObjectSpace(root.CFrame), at = cf(S.meta.charm.at) } end
+end
+local films = {}
+for name, m in S.meta.meshes do
+local a, b = m.frames and rig:FindFirstChild(name), m.frames and rig:FindFirstChild(name .. "_twin")
+if a and b then
+local film = { a, b, n = m.frames.n, ms = m.frames.ms, base = 0.02, id = {}, shown = {} }
+for i = 1, film.n do film.id[i] = asset(S.id .. "/" .. string.format(m.frames.file, i - 1)) end
+films[#films + 1] = film
+task.spawn(function() 
+local list = {}
+for i = 1, film.n do
+list[i] = Instance.new("ImageLabel")
+list[i].Image = film.id[i]
+end
+pcall(function() game:GetService("ContentProvider"):PreloadAsync(list) end)
+film.keep = list
+end)
+end
+end
 return {
+charm = charm, films = films,
 hand = { vm = vm, arms = { joints[1].Part1, joints[2].Part1 } },
 vm = vm, S = S, animator = animator, joints = joints, root = root, bones = bones, inverse = inverse,
 aimAt = vm:FindFirstChild("_aim_position", true), aim = 0, run = 0, slots = {}, tracks = setmetatable({}, { ["_" .. "_mode"] = "k" }),
@@ -94811,7 +95228,29 @@ if tr.WeightTarget > 0 and ids[tonumber(string.match(tostring(tr.Animation and t
 end
 return false
 end
+local function hang(state, pose) 
+local c = state.charm
+if c and pose[c.k] and c.hook.Parent then c.hook.CFrame = c.base * pose[c.k] * c.at end
+end
+
+local function play(state, now)
+for _, film in state.films do
+local at = now * 1000 / film.ms
+local i = math.floor(at)
+local u = at - i
+for k = 0, 1 do
+local slot = (i + k) % 2 + 1
+local pic = (i + k) % film.n + 1
+if film.shown[slot] ~= pic then
+film.shown[slot] = pic
+film[slot].TextureID = film.id[pic]
+end
+film[slot].Transparency = 1 - (1 - film.base) * (k == 0 and 1 - u or u)
+end
+end
+end
 local function step(state, dt, now)
+play(state, now)
 local S = state.S
 local withHands = hands.mode > 1 and S.hands ~= nil and wear(state.hand)
 if not withHands then takeOff(state.hand) end
@@ -94933,6 +95372,7 @@ if state.w <= 0 or not pose then
 for i = 4, S.n do
 if state.bones[i] then state.bones[i].Transform = state.inverse[i] * rest[i] end
 end
+hang(state, rest)
 if withHands then
 local raw = { state.joints[1].Transform, state.joints[2].Transform }
 carry(state, raw, rest)
@@ -94968,6 +95408,7 @@ for i = 1, 3 do state.joints[i].Transform = pose[i] end
 for i = 4, S.n do
 if state.bones[i] then state.bones[i].Transform = state.inverse[i] * pose[i] end
 end
+hang(state, pose)
 if S.meta.show then
 state.show = state.show or buildShow(state)
 stepShow(state.show, action and action.clip.name, t, now, action and state.show.serial ~= action.serial)
@@ -95109,10 +95550,10 @@ local function store(file, text)
 local wr = K.fn("writefile")
 if wr then pcall(wr, file, text) end
 end
-kill.icon = setting("kiciarebuild/kill_icon.txt", "Match Weapon Skin")
+kill.icon = setting("LxY/kill_icon.txt", "Match Weapon Skin")
 if not table.find(MD3.KillIcons, kill.icon) then kill.icon = "Match Weapon Skin" end
-kill.sound = setting("kiciarebuild/kill_sound.txt", "1") ~= "0"
-kill.glow = setting("kiciarebuild/champions_glow.txt", "1") ~= "0"
+kill.sound = setting("LxY/kill_sound.txt", "1") ~= "0"
+kill.glow = setting("LxY/champions_glow.txt", "1") ~= "0"
 
 local function styleOf(name)
 local low = string.lower(name or "")
@@ -95305,7 +95746,7 @@ MD3.GetKillIcon = function() return kill.icon end
 MD3.SetKillIcon = function(name)
 if not table.find(MD3.KillIcons, name) or name == kill.icon then return end
 kill.icon = name
-store("kiciarebuild/kill_icon.txt", name)
+store("LxY/kill_icon.txt", name)
 listen()
 local turn = {}
 kill.preview = turn
@@ -95323,13 +95764,13 @@ MD3.KillSounds = kill.sound
 MD3.SetKillSounds = function(on)
 kill.sound = on == true
 MD3.KillSounds = kill.sound
-store("kiciarebuild/kill_sound.txt", on and "1" or "0")
+store("LxY/kill_sound.txt", on and "1" or "0")
 end
 MD3.ChampionsGlow = kill.glow
 MD3.SetChampionsGlow = function(on)
 kill.glow = on == true
 MD3.ChampionsGlow = kill.glow
-store("kiciarebuild/champions_glow.txt", on and "1" or "0")
+store("LxY/champions_glow.txt", on and "1" or "0")
 count(kill.n)
 listen()
 end
@@ -95405,7 +95846,7 @@ end
 end
 end)
 if K.track then K.track(conn) end
-end)
+end))
 if not ok0 then KQ("Valorant / CODM skins: " .. tostring(err0)) end
 end
 
@@ -95934,7 +96375,7 @@ end
 
 
 do
-local ok0, err0 = pcall(function()
+local ok0, err0 = pcall(LPH_NO_VIRTUALIZE(function() 
 local RunService = game:GetService("RunService")
 local AssetService = game:GetService("AssetService")
 local states = {} 
@@ -96039,7 +96480,7 @@ local body = vm:FindFirstChild("ItemVisual") and vm.ItemVisual:FindFirstChild("B
 local holder = body and body:FindFirstChild("_charm_attachment_model")
 local primary = holder and holder:FindFirstChild("Primary")
 local att = primary and primary:FindFirstChild("_charm_pivot_attachment")
-if not att then
+if not att or att:GetAttribute("__LYCharm") then 
 return
 end
 if st.att ~= att then
@@ -96177,7 +96618,7 @@ restore(st)
 states[vm] = nil
 end
 end)
-end)
+end))
 if not ok0 then
 KQ("[Charm fit] setup failed: " .. tostring(err0))
 end
@@ -96255,7 +96696,7 @@ local _acct = string.match("LOAD_PERSISTENT", "accounts/(%%d+)/") or "?"
 -- a line for every way out, so a server with no line at all really means the executor did not run this chunk
 local function _early(m)
     pcall(function()
-        local p = "kiciarebuild/logs/rerun_loader.log"
+        local p = "LxY/logs/rerun_loader.log"
         local line = os.date("%%H:%%M:%%S") .. " job=" .. tostring(game.JobId) .. " acct=" .. _acct .. " " .. m .. "\n"
         if isfile(p) then appendfile(p, line) else writefile(p, line) end
     end)
@@ -96299,10 +96740,10 @@ if type(_key) == "string" and _key ~= "" then
     pcall(function() getgenv().script_key = _key end)
     _pre = string.format("script_key=%%q; ", _key)
 end
--- trace of what the loader did, kept in kiciarebuild/logs/rerun_loader.log (survives crashes)
+-- trace of what the loader did, kept in LxY/logs/rerun_loader.log (survives crashes)
 local function _log(m)
     pcall(function()
-        local p = "kiciarebuild/logs/rerun_loader.log"
+        local p = "LxY/logs/rerun_loader.log"
         local line = os.date("%%H:%%M:%%S") .. " job=" .. _job .. " acct=" .. _acct .. " " .. m .. "\n"
         -- appendfile errors on a missing file in some executors
         if isfile(p) then appendfile(p, line) else writefile(p, line) end
@@ -96315,7 +96756,7 @@ _log("loader started")
 do
     local _q = queue_on_teleport or queueonteleport
         or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
-    local _self = "kiciarebuild/rerun_loader.lua"
+    local _self = "LxY/rerun_loader.lua"
     if _q and isfile(_self) then pcall(function() _q(_pre .. readfile(_self)) end) end
 end
 local function waitFor(cond, timeout)
@@ -96350,17 +96791,17 @@ local _url = %q
 -- the cached copy is kept per address, so a copy fetched from an old loader URL is never run for a new one
 local _h = 0
 for _i = 1, #_url do _h = (_h * 31 + string.byte(_url, _i)) %% 4294967296 end
-local _cache = "kiciarebuild/rerun_cache_" .. _h .. ".lua"
+local _cache = "LxY/rerun_cache_" .. _h .. ".lua"
 local function _fetch()
     local ok, res
     if _file ~= "" then
         ok, res = pcall(readfile, _file)
     elseif string.find(_url, "raw.githubusercontent.com", 1, true) then
-        -- GitHub raw address: with a token (kiciarebuild/github_token.txt) the request carries it, which a
+        -- GitHub raw address: with a token (LxY/github_token.txt) the request carries it, which a
         -- private repo needs; without one, or if that request fails, a plain HttpGet (public repos)
         local _tok = _env.KiciaGithubToken
-        if (not _tok or _tok == "") and isfile("kiciarebuild/github_token.txt") then
-            local okT, t = pcall(readfile, "kiciarebuild/github_token.txt")
+        if (not _tok or _tok == "") and isfile("LxY/github_token.txt") then
+            local okT, t = pcall(readfile, "LxY/github_token.txt")
             if okT and type(t) == "string" then _tok = string.gsub(t, "[\r\n\t ]", "") end
         end
         local _req = request or http_request or (syn and syn.request) or (fluxus and fluxus.request)
@@ -96438,7 +96879,7 @@ _env.__KiciaRerunJob = nil
 pcall(function() _find("KiciaRerunClaim"):Destroy() end)
 ]]
 
-RERUN_LOADER = RERUN_LOADER:gsub('"LOAD_PERSISTENT"', function() return string.format("%q", PERSIST_FILE) end):gsub('"LOAD_SILENTLY"', function() return string.format("%q", SILENT_FILE) end):gsub('"kiciarebuild/rerun_loader.lua"', function() return string.format("%q", LOADER_FILE) end)
+RERUN_LOADER = RERUN_LOADER:gsub('"LOAD_PERSISTENT"', function() return string.format("%q", PERSIST_FILE) end):gsub('"LOAD_SILENTLY"', function() return string.format("%q", SILENT_FILE) end):gsub('"LxY/rerun_loader.lua"', function() return string.format("%q", LOADER_FILE) end)
 local queueFn = K.fn("queue_on_teleport") or K.fn("queueonteleport")
 if queueFn == nil then
 
@@ -100682,13 +101123,13 @@ local writefile_ = K.fn("writefile")
 local asset_ = K.fn("getcustomasset") or K.fn("getsynasset")
 if not (writefile_ and asset_) then return end
 local isfolder_, makefolder_ = K.fn("isfolder"), K.fn("makefolder")
-for _, dir in { "kiciarebuild", "kiciarebuild/music" } do
+for _, dir in { "LxY", "LxY/music" } do
 if makefolder_ and isfolder_ and not isfolder_(dir) then pcall(makefolder_, dir) end
 end
 coverCounter += 1
 
 
-local path = "kiciarebuild/music/cover_" .. KEY .. "_" .. os.time() .. "_" .. coverCounter .. ext
+local path = "LxY/music/cover_" .. KEY .. "_" .. os.time() .. "_" .. coverCounter .. ext
 if not pcall(writefile_, path, body) then return end
 table.insert(coverFiles, path)
 local ok, asset = pcall(asset_, path)
@@ -102628,7 +103069,7 @@ __kh_asset(57),
 __kh_asset(58),
 "/y1PRz5FUS4CKgAUpXQ5yUNr44qi5IwKAEVRFEUZhqgAUBRFUZRhiAoARVEURRmGqABQFEVRFDP8+B8MJSqFKMhUNwAAAABJRU5ErkJggg==",
 })
-local CIRCLE_FILE = "kiciarebuild/magic_circle_v1.png"
+local CIRCLE_FILE = "LxY/magic_circle_v1.png"
 K.BuildGunAuraPage = function(grid)
 local function A(...) return { "GunAura", ... } end
 local sec = grid:AddSection({ Title = "Gun Aura", Side = "left" })
@@ -102712,7 +103153,7 @@ if isfile_ ~= nil and writefile_ ~= nil and asset_ ~= nil then
 pcall(function()
 if not isfile_(CIRCLE_FILE) then
 local isfolder_, makefolder_ = K.fn("isfolder"), K.fn("makefolder")
-if makefolder_ and isfolder_ and not isfolder_("kiciarebuild") then pcall(makefolder_, "kiciarebuild") end
+if makefolder_ and isfolder_ and not isfolder_("LxY") then pcall(makefolder_, "LxY") end
 local png = b64decode(CIRCLE_B64)
 if string.sub(png, 1, 4) == "\137PNG" then writefile_(CIRCLE_FILE, png) end
 end
