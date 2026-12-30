@@ -93861,6 +93861,7 @@ local LIST = {
 { "Valorant Phantom", "Assault Rifle", "phantom" },
 { "Vandal", "Assault Rifle", "vandal" },
 { "Venturi Vandal", "Assault Rifle", "venturi_vandal" },
+{ "Delta Black Sea", "Battle Axe", "delta_black_sea" },
 { "Gaia's Wrath", "Battle Axe", "gaia_s_wrath" },
 { "Prime Axe", "Battle Axe", "prime_axe" },
 { "AN-94 GF", "Burst Rifle", "an94_gf" },
@@ -93880,6 +93881,7 @@ local LIST = {
 { "Solarstride Guardian", "Burst Rifle", "solarstride_guardian" },
 { "Valorant Bulldog", "Burst Rifle", "bulldog" },
 { "Valorant Guardian", "Burst Rifle", "guardian" },
+{ "Delta Chainsaw", "Chainsaw", "delta_chainsaw" },
 { "Oni Claw", "Fists", "oni_claw" },
 { "Forsaken Classic (Gold)", "Handgun", "forsaken_classic_gold" },
 { "Infantry Ghost", "Handgun", "infantry_ghost" },
@@ -93896,6 +93898,7 @@ local LIST = {
 { "Valorant Classic", "Handgun", "classic" },
 { "Valorant Ghost", "Handgun", "ghost" },
 { "Broken Blade of the Ruined King", "Katana", "broken_blade_of_the_ruined_king" },
+{ "Delta Black Wound", "Katana", "delta_black_wound" },
 { "EX.O Edge", "Katana", "exo_edge" },
 { "Knight's Pact Katana", "Katana", "knights_pact_katana" },
 { "Oni Katana", "Katana", "oni_katana" },
@@ -93921,6 +93924,22 @@ local LIST = {
 { "Champions 2022 Butterfly", "Knife", "champions_2022_butterfly" },
 { "Champions 2024 Blade", "Knife", "champions_2024_blade" },
 { "Champions Fan", "Knife", "champions_fan" },
+{ "Delta Black Hawk", "Knife", "delta_black_hawk" },
+{ "Delta Creed", "Knife", "delta_creed" },
+{ "Delta Dark Star", "Knife", "delta_dark_star" },
+{ "Delta Dragon Fang", "Knife", "delta_dragon_fang" },
+{ "Delta Elegy", "Knife", "delta_elegy" },
+{ "Delta Executor 1", "Knife", "delta_executor_1" },
+{ "Delta Executor 2", "Knife", "delta_executor_2" },
+{ "Delta Executor 3", "Knife", "delta_executor_3" },
+{ "Delta Executor 4", "Knife", "delta_executor_4" },
+{ "Delta Mercy", "Knife", "delta_mercy" },
+{ "Delta Polaris", "Knife", "delta_polaris" },
+{ "Delta Red Owl", "Knife", "delta_red_owl" },
+{ "Delta Reshaped", "Knife", "delta_reshaped" },
+{ "Delta Shadow Edge", "Knife", "delta_shadow_edge" },
+{ "Delta Star Faller", "Knife", "delta_star_faller" },
+{ "Delta Tactical Dagger", "Knife", "delta_tactical_dagger" },
 { "Elderflame Dagger", "Knife", "elderflame_dagger" },
 { "Forsaken Ritual Blade", "Knife", "forsaken_ritual_blade" },
 { "Glitchpop Dagger", "Knife", "glitchpop_dagger" },
@@ -93951,6 +93970,8 @@ local LIST = {
 { "Xenohunter Knife", "Knife", "xenohunter_knife" },
 { "Yoru's Stylish Butterfly Comb", "Knife", "yoru_s_stylish_butterfly_comb" },
 { "Radiant Crisis Bat", "Maul", "radiant_crisis_bat" },
+{ "Delta First Aid Kit", "Medkit", "delta_first_aid_kit" },
+{ "Delta Injector", "Medkit", "delta_injector" },
 { "Arcane (Revolver)", "Revolver", "arcane_sheriff" },
 { "Doombringer Sheriff", "Revolver", "doombringer_sheriff" },
 { "Kuronami Sheriff", "Revolver", "kuronami_sheriff" },
@@ -94056,6 +94077,27 @@ codm_krm_glorious_blaze b90890febf 807169
 codm_locus_demonic 55af8b84b2 1865572
 codm_moonstone b011099854 923450
 default_knife 477119e0ad 272766
+delta_black_hawk 3ad9d5d9de 743262
+delta_black_sea 46e3dde7a7 1712913
+delta_black_wound 38fe6a1163 4613110
+delta_chainsaw cf40d45ad8 3156781
+delta_creed 978ade01d2 2625235
+delta_dark_star 895188007e 2805866
+delta_dragon_fang 43e1eac58e 1571986
+delta_elegy 9b9a723fbc 2090189
+delta_executor_1 af9bec700c 1086883
+delta_executor_2 d0d8fbed3b 1252316
+delta_executor_3 3fa768b1c0 1358977
+delta_executor_4 47a2859bb8 1936342
+delta_first_aid_kit fbeaf4fba9 760563
+delta_injector 9739ba912a 503076
+delta_mercy 73e1294f86 1162649
+delta_polaris 8a7c38902d 4959369
+delta_red_owl 1417aaa9b0 1326652
+delta_reshaped 10fa1f00cf 4025318
+delta_shadow_edge 902804397e 1299045
+delta_star_faller 9e63907b76 1955895
+delta_tactical_dagger d5e1065417 534204
 doombringer_sheriff a571870bf3 1317942
 dual_ffar_mythic 2800582f40 2906376
 dual_static_hv_mythic 0475d8dc5d 6221649
@@ -94243,7 +94285,7 @@ _kill_recon 64db16b7a1 268370
 _kill_singularity 7822e05449 307235
 _kill_solarstride fc8b9930d1 291939
 _kill_xenohunter a7cfcecb21 198367
-_base 3928dd758d 965380
+_base d4d36ce7fa 1088016
 ]], "(%S+) (%S+) (%d+)") do
 net.packs[id] = { hash = hash, size = tonumber(size) }
 end
@@ -94712,6 +94754,10 @@ BY[name].icon = icon
 local okM, menu = pcall(asset, there and id .. "/menu.png" or "_thumb/" .. id .. ".png") 
 menu = okM and menu or icon
 MD3.ValBarIcon[name] = icon
+if icon ~= "" then pcall(function() 
+local old = index(requireModule("ItemLibrary"), "ViewModels")[name]
+if old then old.Image, old.ImageHighResolution = icon, icon end
+end) end
 MD3.LYExtraSkins[name] = { weapon, 0, 0 }
 MD3.CustomClass[name] = weapon
 MD3.CustomCosmetics[name] = {
@@ -94756,7 +94802,7 @@ S.meta = J
 return J
 end
 
-local TAG = "val10" 
+local TAG = "val15" 
 local function buildModel(S, root)
 local source = MD3.LYLookThrough(root, S.weapon)
 if not source then error("source model missing: " .. S.weapon) end
@@ -94941,9 +94987,10 @@ Reload = "Reload", EmptyReload = "Reload", Reload2 = "Reload",
 ReloadStart = "ReloadStart", EmptyReloadStart = "ReloadStart", ReloadSegment = "ReloadInsert", EmptyReloadSegment = "ReloadInsert",
 ReloadFinish = "ReloadEnd", EmptyReloadFinish = "ReloadEnd",
 Attack1 = "Slash", Attack2 = "Slash", HeavyAttack1 = "Stab", Dash = "Stab",
+Use = "Use", UseQuick = "Use", 
 }
-local FITTED = { Equip = true, Reload = true, ReloadStart = true, ReloadInsert = true, ReloadEnd = true }
-local MELEE = { Knife = true, Katana = true, Fists = true, Scythe = true, Maul = true, ["Battle Axe"] = true }
+local FITTED = { Equip = true, Reload = true, ReloadStart = true, ReloadInsert = true, ReloadEnd = true, Use = true }
+local MELEE = { Knife = true, Katana = true, Fists = true, Scythe = true, Maul = true, ["Battle Axe"] = true, Chainsaw = true }
 local function clipOf(S, key) 
 if key == "Idle" or key == "State2Idle" then return nil end
 local c = CLIP[key] or "*"
@@ -95631,7 +95678,7 @@ action = nil
 end
 else
 t = now - action.st
-if action.key == "Inspect" and (cutShort or ((passing or running) and not live)) then
+if action.key == "Inspect" and (cutShort or (passing and not live)) then 
 stopSlots(state)
 action = nil
 elseif t >= action.clip.len and action.clip.loop then 
@@ -95661,9 +95708,25 @@ state.idleAt = now
 end
 end
 local idle = S.clips.Idle
+if not (passing and drives(playing, S.guard)) then state.guardAt, state.guardCue = nil, nil end
 local target, serial
 if action then
 target, serial = sample(S, action.clip, t, withHands), action.serial
+elseif S.clips.Block and drives(playing, S.guard) then 
+local start = S.clips.BlockStart
+state.guardAt = state.guardAt or now
+local g = now - state.guardAt
+if start and g < start.len then
+target, serial = sample(S, start, g, withHands), -1
+local cues = start.sounds
+state.guardCue = state.guardCue or 1
+while cues[state.guardCue] and cues[state.guardCue][1] <= g * 1000 + 1 do
+state.slots[#state.slots + 1] = makeSound(S, cues[state.guardCue][2])
+state.guardCue += 1
+end
+else
+target, serial = sample(S, S.clips.Block, (g - (start and start.len or 0)) % S.clips.Block.len, withHands), -1
+end
 elseif passing then
 local first, right, gun = state.rest or sample(S, idle, 0, withHands), state.joints[1], state.joints[3]
 local grip = (right.C0 * first[1] * right.C1:Inverse()):Inverse() * (gun.C0 * first[3] * gun.C1:Inverse())
