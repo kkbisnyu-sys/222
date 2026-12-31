@@ -77792,7 +77792,11 @@ local CLUB_WAYS = {
 { off = Vector3.new(0, -CLUB_GAP, 0.05), near = true },
 { off = Vector3.new(0, -CLUB_GAP, 0.05) },
 { off = Vector3.new(CLUB_GAP, 0, 0.05), near = true },
+{ off = Vector3.new(0, 44, 0.05), near = true }, 
 }
+local PLACE = { "up", "up", "down", "down", "side", "high" } 
+local BAD_CHECK, BAD_LEAD = 0.1, 0.15 
+local BAD_HIT = 100       
 local function holdsClub(p)
 local ok, v = pcall(function() return ctx.fighterOf(p).EquippedItem.Info.Type == "Melee" end)
 return ok and v == true and not holdsMelee(p)
@@ -77839,18 +77843,36 @@ end)
 return ok and v == true
 end
 
-local function deadly(pos)
+local walls, wallsAt = {}, -9
+local function deadly(pos, near)
+near = near or 3
 local ok, v = pcall(function()
+if os.clock() - wallsAt > 1 then
+local list = {}
 for _, part in game:GetService("CollectionService"):GetTagged("OutOfBoundsPart") do
 local w, k = part:GetAttribute("WarnDelay") or 1, part:GetAttribute("KillDelay") or 4
-if w ~= -1 and k ~= -1 and w + k < 4 then
-local p, size = part.CFrame:PointToObjectSpace(pos), part.Size / 2 + Vector3.new(3, 3, 3)
+if w ~= -1 and k ~= -1 and w + k < 4 then list[#list + 1] = part end
+end
+walls, wallsAt = list, os.clock()
+end
+for _, part in walls do
+do
+local p, size = part.CFrame:PointToObjectSpace(pos), part.Size / 2 + Vector3.new(near, near, near)
 if math.abs(p.X) <= size.X and math.abs(p.Y) <= size.Y and math.abs(p.Z) <= size.Z then return true end
 end
 end
 return false
 end)
 return ok and v == true
+end
+
+local function deadlyWay(pos, w, gap)
+local off = CLUB_WAYS[w].off * gap
+if PLACE[w] ~= "side" then return deadly(pos + off) end
+for i = 0, 7 do
+if deadly(pos + Vector3.new(math.cos(i * math.pi / 4) * off.X, 0, math.sin(i * math.pi / 4) * off.X)) then return true end
+end
+return false
 end
 local function healing(p)
 local ok, v = pcall(function() return ctx.fighterOf(p).EquippedItem.Name == "Medkit" end)
@@ -77878,7 +77900,7 @@ local ok, v = pcall(function() return ctx.fighter().EquippedItem.Name == "Medkit
 return ok and v == true
 end
 
-M.Version = "v38"
+M.Version = "v40"
 M.AutoHeal, M.Heals = true, 0
 local HEAL_MISS = 45       
 local HEAL_LATE = 60       
@@ -78073,6 +78095,7 @@ R.stood = nil
 root.CFrame = R.turn and far() * CFrame.Angles(0, YAW, 0) or far()
 end
 local function stand(root, stance, head, now)
+if stance == "A" and R.trap then stance = "B" end 
 if stance == "B" then
 if glued ~= nil then unglue(root) end
 if R.spot == nil or R.mv and now - (R.spotAt or 0) >= (R.dwell or MOVE) then
@@ -78142,6 +78165,24 @@ if R.actAt - R.t0 < KN_OPEN and not R.opDead then
 R.opDead = true
 L["open" .. R.act] = (L["open" .. R.act] or 0) + 1
 end
+end
+end
+end
+
+if R ~= nil and root == nil and R.inWall ~= nil and os.clock() - R.inWall < 0.5 and (R.hp or 0) >= BAD_HIT and memory[R.target] ~= nil then
+memory[R.target].trap = true
+end
+
+if R ~= nil and root == nil and R.offWay ~= nil and os.clock() - R.offAt29 < 0.4 and (R.hp or 0) >= BAD_HIT and memory[R.target] ~= nil then
+local c = lp.Character
+local h = c ~= nil and c:FindFirstChildOfClass("Humanoid") or nil
+if h ~= nil and h.Health <= 0 then
+local L = memory[R.target]
+L.burnt = L.burnt or {}
+L.burnt[PLACE[R.offWay]] = true
+if L.burnt.up and L.burnt.high and L.burnt.down and L.burnt.side then L.burnt = nil end
+for _, kind in { "wk", "club" } do
+if L[kind] ~= nil then L[kind].best = nil end
 end
 end
 end
@@ -78355,7 +78396,9 @@ end
 R.wasStick = R.stick
 if R.watch and V ~= nil and not V.fly then V, R.spot, R.go = nil, nil, now + REST end
 end
-if melee and L.trick and R.stick then R.stick = false end
+if now - (R.trapAt or -9) >= BAD_CHECK then R.trapAt = now R.trap = deadly(foePos) or nil if R.trap and deadly(foePos, 1) then R.inWall = now if rt > 0.2 and rt < 1.5 then L.trapN = (L.trapN or 0) + 1 if L.trapN >= 2 then L.trap = true end end end end
+R.trap = L.trap or R.trap 
+if melee and (L.trick or R.trap) and R.stick then R.stick = false end
 local dud = melee and (L.kMag or 0) >= DUD and not (ahead < 0 and rt > LAST_TRY)
 
 local off = math.max(math.abs(foePos.X), math.abs(foePos.Y), math.abs(foePos.Z))
@@ -78443,15 +78486,16 @@ end
 end
 R.kill = not melee and (R.miss or 0) < (R.peek and 5 or 2) and R.onMe < 9 and allWalk(now) or nil
 R.peek = R.kill and (threatOf(target) >= HEAVY or (R.tot or 0) >= SAFE and hp <= foeHp) or nil
-R.over = R.kill and burst and now - (R.roofAt or -9) > 2 and (R.tot or 0) < 100 and OVER or nil
+R.over = R.kill and burst and now - (R.roofAt or -9) > 2 and (R.tot or 0) < 100 and not deadly(foePos + Vector3.new(0, OVER, 0)) and OVER or nil
 if R.over then R.peek = nil end
+if R.trap and not R.over then R.kill, R.peek = nil, nil end
 if R.kill and burst and not R.over and (L.wk == nil or L.wk.fails == 0) then R.kill, R.peek = nil, nil end 
 if R.kill then burst, way = false, 1 end
 
 
 
 
-local sgHead = burst and L.odd and (R.gluN or 0) < 8 and (L.sgMiss or 0) < SG_MISS or nil
+local sgHead = burst and not R.trap and L.odd and (R.gluN or 0) < 8 and (L.sgMiss or 0) < SG_MISS or nil
 local tot = R.tot or 0
 local inMap = math.max(math.abs(foePos.X), math.abs(foePos.Y), math.abs(foePos.Z)) < IN_MAP
 if sgHead and not inMap and rt > OPEN and (L.sgHits or 0) == 0 then
@@ -78487,7 +78531,7 @@ R.wait = R.late or way == 5 and not melee
 if R.late or way == 2 and not melee and not burst and not L.glu then R.mv = true end
 local poke = not melee and not R.late and not L.noPoke and (way == 4 or burst and way <= 2)
 if poke and not R.opened and protectedFor ~= nil then early = EARLY end
-M.Mode = (R.kill and (R.over and "walks-over " or R.peek and "walks-peek " or "walks ") or "") .. (melee and ("knife " .. (R.fly and "fly" or R.watch and "watch" or R.stick and "bait" or R.flash and "flash" or "hop") .. " " .. (L.stabBait or 0) .. "/" .. (L.stabHop or 0) .. " ") or "") .. (R.wclub and "walks-away " or "") .. "way" .. way .. (burst and " burst" or "") .. (poke and " poke" or "") .. (R.late and " late" or "") .. (L.glu and " glued" or "") .. (L.flw and " follows" or "")
+M.Mode = (R.kill and (R.over and "walks-over " or R.peek and "walks-peek " or "walks ") or "") .. (melee and ("knife " .. (R.fly and "fly" or R.watch and "watch" or R.stick and "bait" or R.flash and "flash" or "hop") .. " " .. (L.stabBait or 0) .. "/" .. (L.stabHop or 0) .. " ") or "") .. (R.wclub and "walks-away " or "") .. "way" .. way .. (burst and " burst" or "") .. (poke and " poke" or "") .. (R.late and " late" or "") .. (L.glu and " glued" or "") .. (L.flw and " follows" or "") .. (R.trap and " trap" or "") .. (L.burnt and " burnt" .. (L.burnt.up and "U" or "") .. (L.burnt.high and "H" or "") .. (L.burnt.down and "D" or "") .. (L.burnt.side and "S" or "") or "") .. (R.tilt and " tilt" .. R.tilt or "")
 
 local function score()
 local key = V.opening and "O" .. V.stance or V.stance
@@ -78544,7 +78588,10 @@ V, R.spot, R.poke = nil, nil, nil
 R.go = math.max(now + (burstOf(target) and 0.6 or 0.15), at + gun.cd - HOLD - 0.05)
 end
 if reach and V ~= nil then R.visited = true end 
-R.club = not melee and reach and R.wclub or nil
+
+
+local late = ahead < 0 and rt > LAST_TRY
+R.club = not melee and (reach and R.wclub or not R.wclub and not mending and holdsClub(target) and (reach or late)) or nil
 if R.club then R.kill, R.peek, R.over = nil, nil, nil end 
 if V ~= nil and ((V.club == true) ~= (R.club == true) or V.club and V.wk ~= R.wclub) then
 V, R.spot, R.poke = nil, nil, nil
@@ -78772,18 +78819,36 @@ end
 if V == nil and not mending and ready and gun.ammo > 0 and not protected and rt >= OPEN and now >= R.go
 and now >= (C.rest or 0) and not (R.outSwing ~= nil and (now - R.outSwing < SWING_HIDE or nextUp) and holdsMelee(target) and threatOf(target) >= HEAVY) and now >= ctx.delayUntil() and not (C.hurt > 0 and ahead > 0 and not (R.wclub and hp > 50 and threat < HEAVY)) then
 C.under = buried(foePos, target.Character)
-C.order = R.gap > 1 and { 2, 3 } or V == nil and R.wclub and not C.under and { 1, 2 } or C.under and { 3, 4, 5, 2, 1 } or { 1, 2, 5, 3, 4 }
+C.order = R.gap > 1 and { 2, 3 } or V == nil and R.wclub and not C.under and { 1, 2 } or C.under and { 2, 6, 5, 3, 1 } or { 1, 2, 6, 5, 3 }
+if L.burnt ~= nil and L.burnt.up or L.trap or deadlyWay(foePos, 1, R.gap) then C.order, C.best = { 6, 3, 5 }, C.best ~= nil and PLACE[C.best] ~= "up" and C.best or nil end
 V = { club = true, wk = R.wclub, stance = "G", since = now, dealt = 0, sdealt = 0, staken = 0, switches = 0, next = true }
 R.opened, R.played = true, true
 M.Visits = M.Visits + 1
 R.hitAt = nil
+R.tilt = nil
+pcall(function()
+local up = (glued ~= nil and glued.part1 ~= nil and glued.part1.CFrame * glued.offset or head.CFrame).UpVector.Y
+R.tilt = math.floor(math.deg(math.acos(math.clamp(up, -1, 1))) / 5 + 0.5) * 5
+end)
+end
+
+if V ~= nil and now - (R.wallAt or -9) >= BAD_CHECK then
+local dt = now - (R.wallAt or -9)
+local vel = R.wallPos ~= nil and dt < 0.3 and (foePos - R.wallPos) * (1 / dt) or nil
+local to = vel ~= nil and vel.Magnitude < 150 and foePos + vel * BAD_LEAD or foePos
+R.wallAt, R.wallPos = now, foePos
+local w = not V.next and V.way or C.best
+if w ~= nil and (deadlyWay(foePos, w, R.gap) or deadlyWay(to, w, R.gap)) then
+C.best, C.spent, C.i, V.next = nil, nil, 1, true
+if PLACE[w] == "up" then C.order = { 6, 3, 5 } end
+end
 end
 if V ~= nil and V.next then
 V.next = nil
 local w = C.best
 while w == nil and C.i <= #C.order do
 w = C.order[C.i]
-if deadly(foePos + CLUB_WAYS[w].off * R.gap) or V.wk and mineNear(foePos + CLUB_WAYS[w].off * R.gap, MINE_US, now) then w, C.i = nil, C.i + 1 end
+if L.burnt ~= nil and L.burnt[PLACE[w]] or deadlyWay(foePos, w, R.gap) or V.wk and mineNear(foePos + CLUB_WAYS[w].off * R.gap, MINE_US, now) then w, C.i = nil, C.i + 1 end
 end
 if w == nil then 
 C.i, C.fails = 1, C.fails + 1
@@ -78799,6 +78864,7 @@ glue(root, head)
 root.CFrame = CFrame.new(park + w.off * (V.wk and R.gap or 1))
 if R.stood ~= "G" then R.stood, R.stoodAt = "G", now end
 M.State, M.Stance = "attacking", "G" .. V.way .. (C.under and "u" or "")
+R.offWay, R.offAt29 = V.way, now
 if now - V.wayAt >= 0.1 and now - R.stoodAt >= (slow and HOLD or 0) then
 V.fired = V.fired or now
 C.shots[V.way] = (C.shots[V.way] or 0) + 1
@@ -78913,6 +78979,7 @@ end
 end
 if V ~= nil then
 if melee and not R.fly then R.act, R.actAt = R.stick and "stabBait" or "stabHop", now end
+if V.stance == "A" and R.trap then V.stance = "B" end
 if V.dodge == "hide" then hide(root) else stand(root, V.stance, head, now) end
 M.State, M.Stance = V.finish and "finishing" or V.dodge ~= nil and "dodging a knife" or "attacking", V.stance
 if gun.ammo > 0 and not V.dodge and (now - R.stoodAt >= (slow and HOLD or R.peek and 0.1 or 0)) and (not R.mv or V.stance ~= "B" or now - (R.spotAt or 0) >= 0.1) then
