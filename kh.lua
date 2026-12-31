@@ -94173,8 +94173,8 @@ champions_2021_vandal c10148566e 1265682
 champions_2022_butterfly 1edd8cd8b9 885616
 champions_2024_blade 0eba020b4d 780593
 champions_2026_phantom 78a61c1563 2102363
-champions_fan 3af63108f7 1533907
-champions_karambit 26400efb52 997967
+champions_fan cfc5f63bba 1708625
+champions_karambit 29c43246da 998595
 champions_phantom 2034bc3f47 921997
 classic 1de3b5f582 402341
 codm_ak47_candy 587e89f454 4262495
@@ -94236,12 +94236,12 @@ ion_vandal 3dd1823093 1190668
 iridian_thorn_blade b862e78ae0 597494
 joy_hammer_sniper 47614a5e88 1953132
 kar98k_misty_crown 9f72788f3e 1552698
-kilo141_anime 36bf05bd15 1633890
+kilo141_anime a613e1cd2a 1633875
 knights_pact_katana c7d6d6075b 1524136
 krig6_ice_dragon db41b3012a 7684318
 krig6_ice_drake 06fc63a3c4 7383790
 kuronami_marshal f8a7e59b4e 1018067
-kuronami_no_yaiba 8ce54eb24b 1330005
+kuronami_no_yaiba f022c76472 1323590
 kuronami_sheriff 5671c1826f 1837554
 kuronami_spectre d2452aaba1 1030437
 kuronami_vandal 8fd0aad127 3026656
@@ -94252,7 +94252,7 @@ luna_spectre 119a0897cb 1357968
 luna_vandal 26d1969764 1351276
 lw3_blue eafad1de66 1077050
 lw3_red 436b4bab53 1085019
-m16_t3 b2a93afe9a 2197860
+m16_t3 07d5dcae0e 2197837
 m4_black_royal 3bbf6f726b 1301713
 m4a1_blackgold 893b4baee6 991224
 mac10_banana 247c43fe05 708848
@@ -94262,7 +94262,7 @@ mystbloom_kunai be66f5e1cd 407730
 neo_frontier_sheriff 6849736c0b 1654779
 neptune_vandal b87c44ff1a 958911
 octopus_shotgun f762c29bc9 2593717
-oden_divine_smite a745196f50 4242186
+oden_divine_smite 02b8dace5e 3944425
 oni_bucky 54370d1673 867062
 oni_claw 935046c755 451541
 oni_katana 0b92b9c069 908109
@@ -94287,10 +94287,10 @@ prime3_ghost fdc301537e 862293
 prime3_ghost_cyan a5a3866eec 854761
 prime3_ghost_orange f2af1f8fdd 839730
 prime3_ghost_yellow fd5642d3a1 796481
-prime3_knife 5c0bdc8651 627592
-prime3_knife_cyan d21aca48be 618072
-prime3_knife_orange 03a1365a4b 633544
-prime3_knife_yellow c16f01bcec 610682
+prime3_knife 39344d16c2 627167
+prime3_knife_cyan e89a975273 617646
+prime3_knife_orange 3ac2b0d197 633118
+prime3_knife_yellow a4c3a6cea2 610257
 prime3_outlaw e60bb7b061 1401342
 prime3_outlaw_cyan ea15fe6846 1410976
 prime3_outlaw_orange 008cc2efb1 1435710
@@ -94345,9 +94345,9 @@ singularity_butterfly 8e8c922533 879175
 singularity_sheriff e8c211453b 585853
 smite_knife 3ad12edfe8 446826
 sol_vandal e07e169b87 1466965
-solarstride_guardian 6d07ddbd6d 1656064
-solarstride_knife c7c974c7ef 1375493
-solarstride_vandal a1aa951a18 1671405
+solarstride_guardian d2d699d804 1751212
+solarstride_knife 49593e4918 1763121
+solarstride_vandal 70e0ee0ed4 1685142
 soulstrife_scythe 9a6b8a765f 398138
 sovereign_sword 54c2d45aa8 339954
 spectre c5985c831d 922818
@@ -94392,7 +94392,7 @@ _kill_recon 64db16b7a1 268370
 _kill_singularity 7822e05449 307235
 _kill_solarstride fc8b9930d1 291939
 _kill_xenohunter a7cfcecb21 198367
-_base d4d36ce7fa 1088016
+_base 049c62a760 1088175
 ]], "(%S+) (%S+) (%d+)") do
 net.packs[id] = { hash = hash, size = tonumber(size) }
 end
@@ -94676,7 +94676,7 @@ champions_2021_vandal=Root|-.0737,.1515,-.423,-.9988,.0342,-.0364,.0343,.9994,-.
 champions_2022_butterfly=def_r_handle|.1061,-.0703,.1356,.0726,.5262,.8473,-.9583,-.1985,.2054,.2763,-.8269,.4899
 champions_2024_blade=Root|-.1755,-.0175,.212,1,-0,-0,0,1,-0,0,0,1
 champions_2026_phantom=Root|-.0593,.0737,-.5266,-.9983,.0381,-.0443,.0384,.9992,-.0052,.044,-.0069,-.999
-champions_fan=joint14_jnt|.1286,.733,-.1272,.1685,.8439,.5094,.0921,-.528,.8442,.9814,-.0953,-.1667
+champions_fan=joint1_jnt|-.0478,-.1307,.0124,.1684,.8436,.5099,.9736,-.0615,-.2198,-.154,.5335,-.8317
 champions_karambit=Root|.0457,.4428,.0221,-.7593,-.379,.529,-.0442,-.7811,-.6229,.6493,-.4963,.5763
 champions_phantom=Root2|-.0905,-.0507,-.4906,-.9983,.0381,-.0441,.0384,.9992,-.0053,.0439,-.007,-.999
 classic=Root2|-.0604,.0965,-.7783,-.9973,.028,-.068,.0232,.9973,.0699,.0697,.0681,-.9952
@@ -94723,7 +94723,7 @@ knights_pact_katana=weapon_bone|.27,.6223,.0062,1,0,-0,-0,1,0,0,-0,1
 krig6_ice_dragon=1234|-.0736,-.4077,.2364,-.9993,.0343,-.012,.0343,.9994,-.0019,.0119,-.0023,-.9999
 krig6_ice_drake=main|-.0792,.2961,.0479,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
 kuronami_marshal=Root2|-.0825,.1516,-.3618,-.9997,-.0007,-.024,-.0007,1,-.0005,.024,-.0005,-.9997
-kuronami_no_yaiba=Chain_jnt_1|.0041,.6325,.1799,-.9179,.3855,-.094,-.1688,-.5937,-.7868,-.3591,-.7064,.61
+kuronami_no_yaiba=Chain_jnt_1|.0215,.6945,.1218,-.3591,-.7064,.61,-.1688,-.5937,-.7868,.9179,-.3855,.094
 kuronami_sheriff=mag_holder|.0895,-.0179,-.0303,.9965,.0337,-.0759,-.0411,.9943,-.0984,.0721,.1012,.9922
 kuronami_spectre=Root2|-.0072,-.212,-.0281,-.9966,-.002,-.082,.001,.9994,-.0359,.082,-.0359,-.996
 kuronami_vandal=Root2|-.0671,.1545,-.2857,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
@@ -94909,7 +94909,7 @@ S.meta = J
 return J
 end
 
-local TAG = "val15" 
+local TAG = "val16" 
 local function buildModel(S, root)
 local source = MD3.LYLookThrough(root, S.weapon)
 if not source then error("source model missing: " .. S.weapon) end
@@ -95643,6 +95643,18 @@ end
 return out
 end
 
+local function wayBack(state, fromT, toT)
+local long = 0.1
+for i = 1, 3 do
+local j = state.joints[i]
+local inv = j.C1:Inverse()
+local a, b = j.C0 * fromT[i] * inv, j.C0 * toT[i] * inv
+local _, turn = (a:Inverse() * b):ToAxisAngle()
+long = math.max(long, (a.Position - b.Position).Magnitude / 4, math.abs(turn) / 7)
+end
+return math.min(long, 0.4)
+end
+
 local function runMove(melee, now, a)
 local p = now * math.pi * 2 * 1.45
 local side, up = math.sin(p), math.cos(p * 2)
@@ -95795,8 +95807,10 @@ local pass = math.floor(over / span) + 1
 t = action.clip.loop + over % span
 if pass > (action.pass or 0) then
 action.pass = pass
+if action.clip.fan then 
 stopSlots(state)
-if action.own and action.clip.fan then state.slots[1] = makeSound(S, action.clip.fan) end
+if action.own then state.slots[1] = makeSound(S, action.clip.fan) end
+end
 end
 elseif t >= action.clip.len then
 action = nil
@@ -95850,7 +95864,8 @@ target, serial = sample(S, idle, idle.len > 0.05 and (now - state.idleAt) % idle
 end
 if target then
 if state.out and state.w > 0.01 and serial ~= state.lastSerial and not (action and action.key == "Fire") then
-state.from, state.fade = state.out, 0
+state.from, state.fade, state.fadeLen = state.shown or state.out, 0, 0.1 
+if serial == 0 and not passing then state.fadeLen = wayBack(state, state.from, target) end
 end
 state.lastSerial = serial
 state.out = target
@@ -95874,10 +95889,11 @@ end
 return
 end
 if state.from then
-state.fade = math.min(1, state.fade + dt / 0.1)
+state.fade = math.min(1, state.fade + dt / state.fadeLen)
 pose = blend(state, state.from, pose, state.fade * state.fade * (3 - 2 * state.fade))
 if state.fade >= 1 then state.from = nil end
 end
+state.shown = pose
 if state.w < 0.999 then
 local raw = table.create(S.n)
 for i = 1, 3 do raw[i] = state.joints[i].Transform end
