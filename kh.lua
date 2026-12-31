@@ -176,18 +176,58 @@ pcall(function()
 local key = KEYED and script_key or nil
 if KEYED and (type(key) ~= "string" or key == "") then key = getgenv().script_key end
 local head = ""
-if type(key) == "string" and key ~= "" then
-head = string.format("script_key=%q; pcall(function() getgenv().script_key = script_key end) ", key)
+if type(key) == "string" and key ~= "" then head = string.format("script_key=%q ", key) end
+local body = string.format("local LOADER=%q\n", LOADER) .. [==[
+do
+	local hui = nil
+	pcall(function() hui = gethui() end)
+	if typeof(hui) ~= "Instance" then hui = game:GetService("CoreGui") end
+	local function has(name)
+		local found = nil
+		pcall(function() found = hui:FindFirstChild(name) end)
+		return found ~= nil
+	end
+	-- one per server, however many copies were queued
+	if has("PWBootClaim") then return end
+	pcall(function()
+		local claim = Instance.new("Folder")
+		claim.Name = "PWBootClaim"
+		claim.Parent = hui
+	end)
+	local players = game:GetService("Players")
+	while not players.LocalPlayer do task.wait() end
+	local queue = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport)
+	local key = type(script_key) == "string" and script_key ~= "" and string.format("script_key=%q ", script_key) or ""
+	if key ~= "" then pcall(function() getgenv().script_key = script_key end) end
+	local sent = false
+	-- teleported again before the script is up: it cannot queue for itself yet
+	players.LocalPlayer.OnTeleport:Connect(function(state)
+		if state == Enum.TeleportState.Failed then sent = false return end
+		if sent or not queue or has("PW_GATE") or has("LxYUniversalClaim") then return end
+		sent = pcall(queue, key .. string.format("local SELF=%q\n", SELF) .. SELF)
+	end)
 end
-getgenv().PW_BOOT = head .. string.format([[task.spawn(function()
-	while not game:GetService("Players").LocalPlayer do task.wait() end
+task.spawn(function()
 	for try = 1, 4 do
-		local ok, src = pcall(function() return game:HttpGet(%q) end)
+		local ok, src = pcall(function() return game:HttpGet(LOADER) end)
 		local run = ok and type(src) == "string" and loadstring(src)
 		if run then run() return end
 		task.wait(3)
 	end
-end)]], LOADER)
+end)
+]==]
+local boot = head .. string.format("local SELF=%q\n", body) .. body
+getgenv().PW_BOOT = boot
+
+local queue = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport)
+local players = game:GetService("Players")
+while not players.LocalPlayer do task.wait() end
+local sent = false
+players.LocalPlayer.OnTeleport:Connect(function(state)
+if state == Enum.TeleportState.Failed then sent = false return end
+if sent or not queue or has("PW_GATE") then return end
+sent = pcall(queue, boot)
+end)
 end)
 if not game:IsLoaded() then game.Loaded:Wait() end
 tell("通用腳本載入中 / Loading the universal script")
@@ -97144,6 +97184,20 @@ do
         or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
     local _self = "LxY/rerun_loader.lua"
     if _q and isfile(_self) then pcall(function() _q(_pre .. readfile(_self)) end) end
+    -- moved on again before the script is up (it queues for itself once it runs): the copy queued above did not
+    -- reach the next server both times this happened, so queue another one at the moment of the hop
+    task.spawn(function()
+        local _players = game:GetService("Players")
+        while not _players.LocalPlayer do task.wait() end
+        local _sent = false
+        _players.LocalPlayer.OnTeleport:Connect(function(_state)
+            if _state == Enum.TeleportState.Failed then _sent = false return end
+            if _sent or not _q or _find("KiciaRebuildInstance") ~= nil then return end
+            if not (isfile("LOAD_PERSISTENT") and isfile(_self)) then return end
+            _sent = pcall(function() _q(_pre .. readfile(_self)) end)
+            _log("quick hop (" .. tostring(_state.Name) .. ") before the script was up: queued again " .. tostring(_sent))
+        end)
+    end)
 end
 local function waitFor(cond, timeout)
     local t0 = tick()
