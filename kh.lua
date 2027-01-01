@@ -11522,6 +11522,7 @@ L.zh = (function() return {
 ["Enable Cosmetic Changes"] = "啟用外觀修改",
 ["Cosmetic features are paused until cosmetic changes are enabled."] = "要先開啟「啟用外觀修改」,外觀功能才會運作。",
 ["Use Custom Loadout"] = "使用自訂外觀",
+["Old skin files were removed. Press Download on the skins again."] = "舊的皮膚檔已自動清掉，請重新按「下載」。",
 ["Skin download failed:"] = "皮膚下載失敗：",
 ["Download"] = "下載",
 ["Retry"] = "重試",
@@ -94195,6 +94196,11 @@ wrf("LxY/asset_probe/b/same.png", "b")
 shared = gca("LxY/asset_probe/a/same.png") == gca("LxY/asset_probe/b/same.png")
 end)
 end
+
+local who = K.fn("identifyexecutor")
+if wrf and who and string.find(string.lower(tostring(who())), "potassium", 1, true) then shared = true end
+local info = { build = "names3", shared = shared, renamed = 0 } 
+pcall(function() getgenv().LYAssetInfo = info end)
 local function ownName(path) 
 local data = rdf(DIR .. path)
 local h = #data
@@ -94202,6 +94208,7 @@ for i = 1, #data, math.max(1, #data // 512) do h = (h * 31 + string.byte(data, i
 local stem, ext = string.match(path, "^(.*)(%.[^./]*)$")
 local copy = "LxY/asset_cache/" .. string.gsub(stem or path, "/", "__") .. "__" .. h .. (ext or "")
 if not (isf(copy) and #rdf(copy) == #data) then wrf(copy, data) end
+info.renamed += 1
 return copy
 end
 local function asset(path)
@@ -94814,6 +94821,25 @@ net.busy[id] = nil
 net.why[id] = why
 net.on[id] = nil
 return net.here(id, mark), why 
+end
+do 
+local MARK = "LxY/skins_cleared_1.txt"
+local delf, isd = K.fn("delfolder"), K.fn("isfolder")
+if shared and delf and isd and wrf and not isf(MARK) then
+local removed, failed = 0, false
+local function drop(folder)
+local ok, err = pcall(function()
+if isd(folder) then delf(folder) removed += 1 end
+end)
+if not ok then failed = true KQ("[LxY skins] could not remove " .. folder .. ": " .. tostring(err)) end
+end
+for _, row in LIST do
+if net.packs[row[3]] then drop(DIR .. row[3]) end
+end
+for _, sub in { "_thumb", "_hands", "_kill", "_fx", "_packs" } do drop(DIR .. sub) end
+if not failed then pcall(wrf, MARK, tostring(removed)) end
+if removed > 0 then sayOnceReady("Old skin files were removed. Press Download on the skins again.") end
+end
 end
 do 
 local short = not isf(DIR .. "_kill/kill.json")
@@ -95473,7 +95499,7 @@ S.meta = nil
 if not pcall(load, S) then S.meta = old end
 end
 
-local TAG = "val17" 
+local TAG = "val19" 
 local function buildModel(S, root)
 local source = MD3.LYLookThrough(root, S.weapon)
 if not source then error("source model missing: " .. S.weapon) end
