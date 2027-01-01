@@ -94183,9 +94183,29 @@ if not (isf and rdf and gca) then
 for _, row in LIST do MD3.ValMissing[row[1]] = true end
 return
 end
-local assets = {}
+local assets, shared = {}, false
+
+
+local wrf, mkf = K.fn("writefile"), K.fn("makefolder")
+if wrf and mkf then
+pcall(function()
+for _, d in { "LxY", "LxY/asset_probe", "LxY/asset_probe/a", "LxY/asset_probe/b", "LxY/asset_cache" } do pcall(mkf, d) end
+wrf("LxY/asset_probe/a/same.png", "a")
+wrf("LxY/asset_probe/b/same.png", "b")
+shared = gca("LxY/asset_probe/a/same.png") == gca("LxY/asset_probe/b/same.png")
+end)
+end
+local function ownName(path) 
+local data = rdf(DIR .. path)
+local h = #data
+for i = 1, #data, math.max(1, #data // 512) do h = (h * 31 + string.byte(data, i)) % 2147483647 end
+local stem, ext = string.match(path, "^(.*)(%.[^./]*)$")
+local copy = "LxY/asset_cache/" .. string.gsub(stem or path, "/", "__") .. "__" .. h .. (ext or "")
+if not (isf(copy) and #rdf(copy) == #data) then wrf(copy, data) end
+return copy
+end
 local function asset(path)
-if not assets[path] then assets[path] = gca(DIR .. path) end
+if not assets[path] then assets[path] = gca(shared and ownName(path) or DIR .. path) end
 return assets[path]
 end
 
@@ -95443,13 +95463,17 @@ end
 
 MD3.ValReload = function(name)
 local S = BY[name]
-if not S or not S.meta then return end
+if not S then return end
+for path in assets do
+if string.sub(path, 1, #S.id + 1) == S.id .. "/" then assets[path] = nil end 
+end
+if not S.meta then return end
 local old = S.meta
 S.meta = nil
 if not pcall(load, S) then S.meta = old end
 end
 
-local TAG = "val16" 
+local TAG = "val17" 
 local function buildModel(S, root)
 local source = MD3.LYLookThrough(root, S.weapon)
 if not source then error("source model missing: " .. S.weapon) end
