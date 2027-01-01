@@ -12760,6 +12760,228 @@ K.L10N.zh[english] = K.L10N.zh[english] or chinese
 end
 end
 end)()
+K.Mark("victory effect menu")
+--==========================================================================
+--  Victory Effect (Champions 2021 / 2023) buttons. The effect itself stays a separate GPL-3.0 script
+--  (workspace victory_effect/, or downloaded from the kk repo); this tab only loads it and sets it up.
+--==========================================================================
+;(function() -- own function: the main chunk is at the local register limit
+    local HttpService = game:GetService("HttpService")
+    local DIR = "victory_effect/"
+    local LOADER = "https://raw.githubusercontent.com/kylekyle10334-cmd/kk/main/victory_effect/load.lua"
+    local AUTOLOAD = DIR .. "menu_on.txt"
+
+    local VERSIONS = { "Champions 2021", "Champions 2023" }
+    local TRIGGERS = { "My eliminations", "Match win", "Any enemy down", "Enemy team wiped" }
+    local TRIGGER_KEY = { ["My eliminations"] = "kill", ["Match win"] = "win", ["Any enemy down"] = "death", ["Enemy team wiped"] = "wipe" }
+
+    local Fx = {}
+    K.VictoryFx = Fx
+
+    local owned -- the instance this copy of LxY loaded, destroyed again on unload
+    local loading = false
+
+    local function running()
+        local api = getgenv().VictoryEffect
+        return type(api) == "table" and api.Set and api or nil
+    end
+
+    local function settings()
+        local api = running()
+        if api then return api.Config end
+        local config = { mode = 23, trigger = "win", giant = true, enabled = true, volume = 1 }
+        pcall(function()
+            if isfile(DIR .. "config.json") then
+                for key, value in HttpService:JSONDecode(readfile(DIR .. "config.json")) do
+                    config[key] = value
+                end
+            end
+        end)
+        return config
+    end
+
+    local function run(source, name)
+        local chunk = assert(loadstring(source, name))
+        chunk()
+    end
+
+    local function load(say)
+        while loading do task.wait(0.1) end
+        local api = running()
+        if api then return api end
+        loading = true
+        getgenv().VictoryEffectQuiet = true
+        local ok, err = pcall(function()
+            local path = DIR .. "victory_effect.lua"
+            if isfile(path) and isfile(DIR .. "assets/vignette.png") then
+                local source = readfile(path)
+                if source:find("function api.Set", 1, true) then
+                    run(source, "victory_effect")
+                    return
+                end
+            end
+            say("Downloading Victory Effect...")
+            run(game:HttpGet(LOADER), "victory_effect_load")
+        end)
+        getgenv().VictoryEffectQuiet = nil
+        loading = false
+        api = running()
+        if not api then
+            say("Victory Effect could not load")
+            warn("[LxY victory] " .. tostring(ok and "old version downloaded" or err))
+            return nil
+        end
+        owned = api
+        if K.destroyed then
+            api.Destroy()
+            return nil
+        end
+        return api
+    end
+
+    -- a setting changed in the menu: tell the running effect, or just write its config file
+    local function set(key, value)
+        local api = running()
+        if api then
+            api.Set(key, value)
+            return
+        end
+        pcall(function()
+            local config = settings()
+            config[key] = value
+            if not isfolder("victory_effect") then makefolder("victory_effect") end
+            writefile(DIR .. "config.json", HttpService:JSONEncode(config))
+        end)
+    end
+
+    local function wanted()
+        local ok, value = pcall(function() return isfile(AUTOLOAD) end)
+        return ok and value == true
+    end
+
+    K.onUnload(function()
+        if owned and getgenv().VictoryEffect == owned then
+            pcall(owned.Destroy)
+        end
+    end)
+
+    function Fx.Build(combat, notify)
+        local function say(text)
+            if notify then pcall(notify, K.T and K.T(text) or text) else warn("[LxY victory] " .. text) end
+        end
+
+        local tab = combat:AddTab({
+            Label = "Victory Effect",
+            Icon = "rbxassetid://140427675871522",
+            Description = "Champions 2021 / 2023 finisher effect.",
+        })
+        local grid = tab:Grid({ Columns = 2 })
+        local main = grid:AddSection({ Title = "Victory Effect", Side = "left" })
+        local try = grid:AddSection({ Title = "Preview", Side = "right" })
+        local config = settings()
+
+        main:AddToggle({
+            Label = "Enable Victory Effect",
+            Default = wanted() and config.enabled == true,
+            OnChanged = function(on)
+                task.spawn(function()
+                    if on then
+                        if not load(say) then return end
+                        set("enabled", true)
+                        pcall(writefile, AUTOLOAD, "1")
+                    elseif wanted() then
+                        pcall(delfile, AUTOLOAD)
+                        set("enabled", false)
+                    end
+                end)
+            end,
+        })
+        main:AddDropdown({
+            Label = "Effect Version",
+            Options = VERSIONS,
+            Default = config.mode == 21 and VERSIONS[1] or VERSIONS[2],
+            OnChanged = function(value) set("mode", value == VERSIONS[1] and 21 or 23) end,
+        })
+        local chosen = "Match win"
+        for label, key in TRIGGER_KEY do
+            if key == config.trigger then chosen = label end
+        end
+        main:AddDropdown({
+            Label = "Play When",
+            Tooltip = "Enemy down / team wiped count enemies only, whoever got them. A new round ends the effect.",
+            Options = TRIGGERS,
+            Default = chosen,
+            OnChanged = function(value)
+                if TRIGGER_KEY[value] and TRIGGER_KEY[value] ~= settings().trigger then
+                    set("trigger", TRIGGER_KEY[value])
+                end
+            end,
+        })
+        main:AddToggle({
+            Label = "Giant Player (2021)",
+            Default = config.giant == true,
+            OnChanged = function(on) set("giant", on) end,
+        })
+        main:AddSlider({
+            Label = "Effect Volume",
+            Min = 0,
+            Max = 100,
+            Step = 1,
+            Default = math.floor((config.volume or 1) * 100 + 0.5),
+            OnChanged = function(value) set("volume", value / 100) end,
+        })
+
+        local function preview(mode)
+            task.spawn(function()
+                local api = load(say)
+                if api and not api.Preview(mode) then
+                    say("Preview failed (your character must be alive)")
+                end
+            end)
+        end
+        try:AddButton({ Label = "Preview 2021", OnClick = function() preview(21) end })
+        try:AddButton({ Label = "Preview 2023", OnClick = function() preview(23) end })
+        try:AddButton({
+            Label = "Stop Effect",
+            OnClick = function()
+                local api = running()
+                if api then api.Stop() end
+            end,
+        })
+
+        if wanted() then
+            task.spawn(load, say)
+        end
+    end
+
+    if K.L10N and K.L10N.zh then
+        for english, chinese in {
+            ["Victory Effect"] = "勝利特效",
+            ["Champions 2021 / 2023 finisher effect."] = "2021／2023 冠軍終結特效。",
+            ["Enable Victory Effect"] = "啟用勝利特效",
+            ["Effect Version"] = "特效版本",
+            ["Champions 2021"] = "2021 冠軍",
+            ["Champions 2023"] = "2023 冠軍",
+            ["Play When"] = "播放時機",
+            ["Enemy down / team wiped count enemies only, whoever got them. A new round ends the effect."] = "「有敵人死」和「敵隊全滅」只看敵人，不管是誰殺的。新回合開始時特效會結束。",
+            ["My eliminations"] = "我擊殺時",
+            ["Match win"] = "整場勝利最後一殺",
+            ["Any enemy down"] = "有敵人死",
+            ["Enemy team wiped"] = "敵隊全滅（每回合）",
+            ["Giant Player (2021)"] = "巨人（2021）",
+            ["Effect Volume"] = "特效音量",
+            ["Preview"] = "預覽",
+            ["Preview 2021"] = "預覽 2021",
+            ["Preview 2023"] = "預覽 2023",
+            ["Stop Effect"] = "停止特效",
+            ["Downloading Victory Effect..."] = "正在下載勝利特效…",
+            ["Victory Effect could not load"] = "勝利特效載入失敗",
+            ["Preview failed (your character must be alive)"] = "預覽失敗（角色要活著）",
+        } do
+            K.L10N.zh[english] = K.L10N.zh[english] or chinese
+        end
+    end
+end)()
 K.Mark("cloud config")
 
 
@@ -67903,7 +68125,7 @@ return ii.c
 end
 end
 do 
-local function fn35()local I,W,N,P= tbl17 .aU(), tbl17 .gR(), tbl17 .aW(), tbl17 .aY(); tbl17 .aE(); tbl17 .hN();local a,e,c,E,p,T,t,x,S= tbl17 .h0(), tbl17 .h7(), tbl17 .h8(), tbl17 .h9(), tbl17 .ia(), tbl17 .ib(), tbl17 .ic(), tbl17 .id(),{Combat="rbxassetid://99199363807265",CameraAim="rbxassetid://83752373575368",SilentAim="rbxassetid://109514269737059",FireAssist="rbxassetid://81854854241463",WeaponHandling="rbxassetid://128279962545721",HitFeedback="rbxassetid://140427675871522",Ragebot="rbxassetid://125012650497883"};return function(J,B)local X=B:AddTab({Label="Combat",Icon=S.Combat,Description="Aim assistance, fire control, weapon handling, feedback, and ragebot."});local H=X:AddTab({Label="Aimbot",Icon=S.CameraAim,Description="Camera-based aim assistance and target locking."});local k,D=H:Grid({Columns=2}),table.clone(I.BuildSpec);D.PinHint="Hold a weapon, then click the pin next to a setting to give that weapon its own value.";a(J.StoreProfiles,e(k,D));D,k=X:AddTab({Label="Silent Aim",Icon=S.SilentAim,Description="Redirect projectiles toward targets without moving the camera."}):Grid({Columns=2}),table.clone(N.BuildSpec);k.PinHint="Hold a weapon, then click the pin next to a setting to give that weapon its own value.";a(J.StoreProfiles,E(D,k));k=X:AddTab({Label="Ragebot",Icon=S.Ragebot,Description="Aggressive targeting, weapon priority, and evasive movement."}):Grid({Columns=2});do local okRage,errRage=pcall(function() tbl17 .ih()(k);end);if not okRage then KQ("[Kicia Rebuild] Ragebot tab failed to build: "..tostring(errRage));end;end;D,k=X:AddTab({Label="Fire Assist",Icon=S.FireAssist,Description="Automatic firing and fast camera flicks."}):Grid({Columns=2}),table.clone(P.BuildSpec);k.PinHint="Hold a weapon, then click the pin next to a setting to give that weapon its own value.";a(J.StoreProfiles,p(D,k)); tbl17 .ii()(D,function()H:Open();end);x((X:AddTab({Label="Weapon Handling",Icon=S.WeaponHandling,Description="Aim, firing, cooldown, melee, and grenade behavior."}):Grid({Columns=2})));D,k=X:AddTab({Label="Hit Feedback",Icon=S.HitFeedback,Description="Sound, visual, flash, and notification feedback."}):Grid({Columns=2}),c(B,J.SfxSoundStorage);t(J,D,k);T(J,D,k);if K.LxY and K.LxY.Build then local ok,err=pcall(K.LxY.Build,X);if not ok then warn("[LxY] "..tostring(err));end;end;end;end
+local function fn35()local I,W,N,P= tbl17 .aU(), tbl17 .gR(), tbl17 .aW(), tbl17 .aY(); tbl17 .aE(); tbl17 .hN();local a,e,c,E,p,T,t,x,S= tbl17 .h0(), tbl17 .h7(), tbl17 .h8(), tbl17 .h9(), tbl17 .ia(), tbl17 .ib(), tbl17 .ic(), tbl17 .id(),{Combat="rbxassetid://99199363807265",CameraAim="rbxassetid://83752373575368",SilentAim="rbxassetid://109514269737059",FireAssist="rbxassetid://81854854241463",WeaponHandling="rbxassetid://128279962545721",HitFeedback="rbxassetid://140427675871522",Ragebot="rbxassetid://125012650497883"};return function(J,B)local X=B:AddTab({Label="Combat",Icon=S.Combat,Description="Aim assistance, fire control, weapon handling, feedback, and ragebot."});local H=X:AddTab({Label="Aimbot",Icon=S.CameraAim,Description="Camera-based aim assistance and target locking."});local k,D=H:Grid({Columns=2}),table.clone(I.BuildSpec);D.PinHint="Hold a weapon, then click the pin next to a setting to give that weapon its own value.";a(J.StoreProfiles,e(k,D));D,k=X:AddTab({Label="Silent Aim",Icon=S.SilentAim,Description="Redirect projectiles toward targets without moving the camera."}):Grid({Columns=2}),table.clone(N.BuildSpec);k.PinHint="Hold a weapon, then click the pin next to a setting to give that weapon its own value.";a(J.StoreProfiles,E(D,k));k=X:AddTab({Label="Ragebot",Icon=S.Ragebot,Description="Aggressive targeting, weapon priority, and evasive movement."}):Grid({Columns=2});do local okRage,errRage=pcall(function() tbl17 .ih()(k);end);if not okRage then KQ("[Kicia Rebuild] Ragebot tab failed to build: "..tostring(errRage));end;end;D,k=X:AddTab({Label="Fire Assist",Icon=S.FireAssist,Description="Automatic firing and fast camera flicks."}):Grid({Columns=2}),table.clone(P.BuildSpec);k.PinHint="Hold a weapon, then click the pin next to a setting to give that weapon its own value.";a(J.StoreProfiles,p(D,k)); tbl17 .ii()(D,function()H:Open();end);x((X:AddTab({Label="Weapon Handling",Icon=S.WeaponHandling,Description="Aim, firing, cooldown, melee, and grenade behavior."}):Grid({Columns=2})));D,k=X:AddTab({Label="Hit Feedback",Icon=S.HitFeedback,Description="Sound, visual, flash, and notification feedback."}):Grid({Columns=2}),c(B,J.SfxSoundStorage);t(J,D,k);T(J,D,k);if K.VictoryFx then local ok,err=pcall(K.VictoryFx.Build,X,function(text)pcall(function() tbl17 .aB().get():Notify(text)end)end);if not ok then warn("[LxY victory] "..tostring(err));end;end;if K.LxY and K.LxY.Build then local ok,err=pcall(K.LxY.Build,X);if not ok then warn("[LxY] "..tostring(err));end;end;end;end
 tbl17.ij = function()
 local ij = tbl17.cache.ij
 if not ij then
