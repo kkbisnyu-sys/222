@@ -11522,6 +11522,10 @@ L.zh = (function() return {
 ["Enable Cosmetic Changes"] = "啟用外觀修改",
 ["Cosmetic features are paused until cosmetic changes are enabled."] = "要先開啟「啟用外觀修改」,外觀功能才會運作。",
 ["Use Custom Loadout"] = "使用自訂外觀",
+["Waiting to update"] = "排隊更新",
+["Update All Skins (%d, %.0f MB)"] = "全部更新（%d 款，%.0f MB）",
+["Download All Skins (%d new, %d updates, %.0f MB)"] = "全部下載（新的 %d 款、更新 %d 款，%.0f MB）",
+["You have %d of these already. There is a newer version; the old one still works."] = "有 %d 款你已經有了，只是出了新版；舊版還能照用，不更新也可以。",
 ["Old skin files were removed. Press Download on the skins again."] = "舊的皮膚檔已自動清掉，請重新按「下載」。",
 ["Skin download failed:"] = "皮膚下載失敗：",
 ["Download"] = "下載",
@@ -95415,7 +95419,7 @@ local function paintTile(ui, name)
 local st = state[name] or {}
 local busy = st.at ~= nil
 ui.fill.Size = UDim2.fromScale(busy and st.at or 0, 1)
-ui.text.Text = busy and percent(name) .. "%" or st.wait and K.T("Waiting") or st.bad and K.T("Retry")
+ui.text.Text = busy and percent(name) .. "%" or st.wait and K.T(net.old[BY[name].id] and "Waiting to update" or "Waiting") or st.bad and K.T("Retry")
 or string.format(K.T(net.old[BY[name].id] and "Update %.1f MB" or "Download %.1f MB"), net.packs[BY[name].id].size / 1048576)
 ui.why.Visible = st.bad ~= nil
 ui.why.Text = st.bad or ""
@@ -95638,14 +95642,17 @@ K.SkinPanel = function(section)
 local button = section:AddButton({ Label = K.T("Download All Skins"), OnClick = net.all })
 local text = section:AddLabel({ Label = " " })
 local function draw()
-local count, sum = 0, 0
+local count, sum, old = 0, 0, 0 
 for _, S in BY do
 if missing(S) then
 count += 1
 sum += net.packs[S.id].size
+if net.old[S.id] then old += 1 end
 end
 end
 button:SetLabel(all and K.T("Stop Downloading") or count == 0 and K.T("All skins are downloaded")
+or old == count and string.format(K.T("Update All Skins (%d, %.0f MB)"), old, sum / 1048576)
+or old > 0 and string.format(K.T("Download All Skins (%d new, %d updates, %.0f MB)"), count - old, old, sum / 1048576)
 or string.format(K.T("Download All Skins (%d left, %.0f MB)"), count, sum / 1048576))
 local words
 if all then
@@ -95656,7 +95663,8 @@ if all.lost[1] then words ..= "\n" .. all.lost[#all.lost] end
 elseif now then
 words = string.format("%s %d%%\n%s", bar(state[now] and state[now].at or 0), percent(now), shown(now))
 else
-words = last or K.T("Only the pictures are loaded. Press Download on a skin to get it.")
+words = last or old > 0 and string.format(K.T("You have %d of these already. There is a newer version; the old one still works."), old)
+or K.T("Only the pictures are loaded. Press Download on a skin to get it.")
 end
 text:SetLabel(words)
 end
