@@ -23138,6 +23138,7 @@ end
 arg._menu:Tween(tbl18.Card, { BackgroundColor3 = tbl18.DefaultPreviewColor })
 end)
 v117.connectClick(arg3, textButton, function()
+if K.SkinLocked and K.SkinLocked(arg2.Name) then return end
 arg:Set(arg2.Name)
 end)
 return tbl18
@@ -86453,7 +86454,7 @@ HideImage = function() image.Visible = false end,
 })
 if not ok then log("skin preview failed: " .. tostring(err)) end
 end
-button.Activated:Connect(function() self:Set(item.Name) end)
+button.Activated:Connect(function() if K.SkinLocked and K.SkinLocked(item.Name) then return end self:Set(item.Name) end)
 local filter = self._filter
 if filter ~= nil and not filter(item, entry.Key) then button.Visible = false end
 button.Parent = self._holder
@@ -95285,6 +95286,13 @@ all, last, lastBad = run, nil, false
 for name in run.set do paint(name, true) end
 paint()
 work()
+end
+
+K.SkinLocked = function(name)
+local S = BY[name]
+if not S or not net.packs[S.id] or net.here(S.id, S.id .. "/skin.json") then return false end
+net.ask(name)
+return true
 end
 
 K.SkinTile = function(host, name)
