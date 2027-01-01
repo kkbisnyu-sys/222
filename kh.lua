@@ -94172,6 +94172,7 @@ local LIST = {
 { "Luna Spectre", "Wildcat", "luna_spectre" },
 { "Prime Spectre", "Wildcat", "prime_spectre" },
 { "RGX Stinger", "Wildcat", "rgx_stinger" },
+{ "Static HV Mythic", "Wildcat", "codm_static_hv_mythic" },
 { "Sylph Blessing SMG", "Wildcat", "sylph_blessing_smg" },
 { "Valorant Spectre", "Wildcat", "spectre" },
 }
@@ -94228,6 +94229,7 @@ codm_karambit 85ce67a7c8 1442367
 codm_krm_glorious_blaze b90890febf 807169
 codm_locus_demonic 55af8b84b2 1865572
 codm_moonstone b011099854 923450
+codm_static_hv_mythic 89a025e4b5 58577171
 default_knife 477119e0ad 272766
 delta_black_hawk 3ad9d5d9de 743262
 delta_black_sea 46e3dde7a7 1712913
@@ -94437,7 +94439,7 @@ _kill_recon 64db16b7a1 268370
 _kill_singularity 7822e05449 307235
 _kill_solarstride fc8b9930d1 291939
 _kill_xenohunter a7cfcecb21 198367
-_base 049c62a760 1088175
+_base 2415dc48ee 1092609
 ]], "(%S+) (%S+) (%d+)") do
 net.packs[id] = { hash = hash, size = tonumber(size) }
 end
@@ -95429,6 +95431,15 @@ part.Color = Color3.fromRGB(look.color[1], look.color[2], look.color[3])
 part.Transparency = look.tr
 if not look.tex then part.TextureID = "" end
 end
+if m.sa then
+pcall(function()
+local skin = Instance.new("SurfaceAppearance")
+skin.ColorMap, skin.MetalnessMap, skin.RoughnessMap = asset(S.id .. "/" .. m.sa.c), asset(S.id .. "/" .. m.sa.m), asset(S.id .. "/" .. m.sa.r)
+if m.sa.n then skin.NormalMap = asset(S.id .. "/" .. m.sa.n) end
+pcall(function() skin.EmissiveMaskContent, skin.EmissiveStrength = Content.fromUri(asset(S.id .. "/" .. m.sa.e)), 1 end)
+skin.Parent = part
+end)
+end
 if m.top then 
 part:SetAttribute("LYTop", part.Transparency)
 part.Transparency = 1
@@ -95512,7 +95523,7 @@ end
 for _, d in list do
 d.Parent = primary
 local p = J.points[d.Name]
-d.CFrame = S.offset * CFrame.new(p[1], p[2], p[3])
+d.CFrame = S.offset * (#p >= 12 and cf(p) or CFrame.new(p[1], p[2], p[3]))
 end
 end
 if J.charm then 
@@ -96051,6 +96062,242 @@ f.lastT = t
 end
 end
 
+MD3.ValEmitBuild = function(state)
+local S = state.S
+local list = {}
+local function numbers(rows)
+local k = {}
+for i, r in rows do k[i] = NumberSequenceKeypoint.new(r[1], r[2]) end
+return NumberSequence.new(k)
+end
+for _, e in S.meta.show.emitters do
+local k = {}
+for i, r in e.c do k[i] = ColorSequenceKeypoint.new(r[1], Color3.new(r[2], r[3], r[4])) end
+local colour, alpha, size = ColorSequence.new(k), numbers(e.a), numbers(e.s)
+local texture = asset(S.id .. "/" .. e.tex)
+for _, p in e.points do
+local at = Instance.new("Attachment")
+at.Name = "LYFxEmit"
+local pe = Instance.new("ParticleEmitter")
+pe.Texture, pe.Color, pe.Transparency, pe.Size = texture, colour, alpha, size
+pe.Lifetime = NumberRange.new(math.min(e.life[1], e.life[2]), math.max(e.life[1], e.life[2]))
+pe.Rate = e.rate / #e.points
+pe.Speed = NumberRange.new(math.max(e.speed, 0.05))
+pe.EmissionDirection = Enum.NormalId.Back
+pe.SpreadAngle = Vector2.new(e.spread, e.spread)
+pe.LightEmission, pe.LightInfluence, pe.Brightness = e.add and 1 or 0, 0, e.bright
+pe.Orientation = e.along and Enum.ParticleOrientation.VelocityParallel or Enum.ParticleOrientation.FacingCamera
+if e.squash > 0 then pe.Squash = NumberSequence.new(e.squash) end
+if e.flip then
+pe.FlipbookLayout = Enum.ParticleFlipbookLayout[e.flip]
+pe.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+end
+pe.LockedToPart = true
+if e.z then pe.ZOffset = e.z end
+pe.Enabled = false
+pe.Parent = at
+at.Parent = state.root
+local r = e.rot
+list[#list + 1] = { at = at, pe = pe, spec = e, on = false,
+off = CFrame.new(p[1], p[2], p[3], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]) }
+end
+end
+return list
+end
+MD3.ValEmitStep = function(list, pose, clip, t, serial)
+local ms = t * 1000
+local last = serial ~= list.serial and -1 or list.last or -1
+list.serial, list.last = serial, ms
+for _, x in ipairs(list) do
+local spec = x.spec
+local base = pose[spec.i]
+if base then x.at.CFrame = base * x.off end
+local on = spec.idle == true
+for _, w in clip and spec.off and spec.off[clip] or {} do
+if ms >= w[1] and ms < w[2] then on = false end
+end
+local wins = clip and spec.on and spec.on[clip]
+if wins then
+for _, w in wins do
+if ms >= w[1] and ms < w[2] then on = true break end
+end
+end
+if x.on ~= on then
+x.on = on
+x.pe.Enabled = on
+end
+local bursts = clip and spec.bursts and spec.bursts[clip]
+if bursts then
+for _, b in bursts do
+if last < b[1] and ms >= b[1] and ms < b[1] + 250 then
+x.pe:Emit(math.max(1, math.floor(b[2] / #spec.points + 0.5)))
+end
+end
+end
+end
+end
+
+MD3.ValFilmLoad = function(S)
+if S.filmData then return S.filmData end
+local data = {}
+S.filmData = data
+task.spawn(function()
+pcall(function() setthreadidentity(8) end)
+for _, f in S.meta.show.films do
+local okF, errF = pcall(function()
+local list, size = table.create(f.n), Vector2.new(f.w, f.h)
+local cols, rows = 1024 // f.w, 1024 // f.h
+for _, sheet in f.sheets do
+local image = AssetService:CreateEditableImageAsync(Content.fromUri(asset(S.id .. "/" .. sheet)))
+for q = 0, cols * rows - 1 do
+if #list < f.n then
+list[#list + 1] = image:ReadPixelsBuffer(Vector2.new(q % cols * f.w, q // cols * f.h), size)
+end
+end
+image:Destroy()
+task.wait()
+end
+if f.n > 0 then data[f.part] = list end
+end)
+if not okF then
+KQ("LxY skin " .. S.name .. " " .. f.part .. ": " .. tostring(errF))
+return
+end
+end
+local v = S.meta.show.stream
+for j, on in v and v.at or {} do
+if on == 1 then
+for c = 1, #v.parts do
+pcall(asset, S.id .. "/" .. string.format(v.file, j - 1, c - 1))
+task.wait()
+end
+end
+end
+end)
+return data
+end
+MD3.ValFilmBuild = function(state)
+local list, rig = {}, state.root.Parent
+MD3.ValFilmLoad(state.S)
+for i, f in state.S.meta.show.films do
+local part = rig:FindFirstChild(f.part)
+if part then list[#list + 1] = { part = part, spec = f, at = -1, shift = f.clip and 0 or i * 0.37 } end
+end
+
+local v = state.S.meta.show.stream
+for _, name in v and not state.stream and v.parts or {} do
+local part = rig:FindFirstChild(name)
+if part then part.Transparency = 1 end
+end
+return list
+end
+MD3.ValFilmStep = function(list, data, clip, t, now, serial, aim)
+for _, x in ipairs(list) do
+local f = x.spec
+local frames = data[f.part]
+local k
+if f.clip then
+if frames and clip and f.clip[clip] and t >= f.t0 and not (f.pick and serial % f.pick[2] ~= f.pick[1]) then
+k = math.floor((t - f.t0) * f.fps) + 1
+if f.at then k = f.at[k] else k = k <= #frames and k or nil end
+if k == 0 then k = nil end
+end
+else
+k = frames and math.floor((now + x.shift) * f.fps) % #frames + 1 or 1
+for _, w in clip and f.off and f.off[clip] or {} do
+if t * 1000 >= w[1] and t * 1000 < w[2] then k = nil end
+end
+end
+local on = k ~= nil
+if not f.aim and (x.part.Transparency < 0.5) ~= on then x.part.Transparency = on and 0.02 or 1 end
+if f.aim then
+local clear = on and 1 - 0.98 * (aim or 0) or 1
+if math.abs(x.part.Transparency - clear) > 0.01 then x.part.Transparency = clear end
+end
+if on and frames and k ~= x.at then
+local fresh = not x.image
+if fresh then
+pcall(function() setthreadidentity(8) end)
+x.image = AssetService:CreateEditableImage({ Size = Vector2.new(f.w, f.h) })
+end
+x.image:WritePixelsBuffer(Vector2.zero, x.image.Size, frames[k])
+if fresh then x.part.TextureContent = Content.fromObject(x.image) end
+x.at = k
+end
+end
+end
+
+MD3.ValStreamStop = function(state)
+local st = state.stream
+if not st then return end
+state.stream = nil
+st.dead = true
+for _, part in st.parts do part.Transparency = 1 end
+for _, pair in st.cache do
+for _, image in pair or {} do pcall(image.Destroy, image) end
+end
+end
+MD3.ValStreamStep = function(state, v, clip, t)
+if clip ~= v.clip or t < v.from - v.lead or t > v.to then return MD3.ValStreamStop(state) end
+local S, st = state.S, state.stream
+if not st then
+st = { cache = {}, busy = 0, parts = {} }
+for i, name in v.parts do st.parts[i] = state.root.Parent:FindFirstChild(name) end
+state.stream = st
+end
+local k = math.floor(t * v.fps)
+
+local first, ready = math.max(k, math.floor(v.from * v.fps)), 0
+for j = first, first + 15 do
+if st.cache[j] then ready += 1 end
+end
+local most = t > v.from - 0.5 and ready < 8 and 5 or 1
+for j = first, first + v.ahead do
+if st.busy >= most then break end
+if v.at[j + 1] == 1 and st.cache[j] == nil then
+st.cache[j], st.busy = false, st.busy + 1
+task.spawn(function()
+pcall(function() setthreadidentity(8) end)
+local pair = {}
+local okV, errV = pcall(function()
+for c = 1, #st.parts do
+pair[c] = AssetService:CreateEditableImageAsync(Content.fromUri(asset(S.id .. "/" .. string.format(v.file, j, c - 1))))
+end
+end)
+st.busy -= 1
+if okV and not st.dead then
+st.cache[j] = pair
+else
+for _, image in pair do pcall(image.Destroy, image) end
+if not okV and not S.streamError then
+S.streamError = true
+KQ("LxY skin " .. S.name .. " film: " .. tostring(errV))
+end
+end
+end)
+end
+end
+local pair = v.at[k + 1] == 1 and st.cache[k]
+if pair then
+if st.shown ~= k then
+for c, part in st.parts do
+part.TextureContent = Content.fromObject(pair[c])
+part.Transparency = 0.02
+end
+st.last, st.shown = st.shown, k
+end
+elseif v.at[k + 1] ~= 1 and st.shown then
+for _, part in st.parts do part.Transparency = 1 end
+st.last, st.shown = st.shown, nil
+end
+for j, old in st.cache do
+if old and j < k and j ~= st.shown and j ~= st.last then
+for _, image in old do pcall(image.Destroy, image) end
+st.cache[j] = nil
+end
+end
+end
+
 local function ownGuard(state)
 local fx = state.S.meta.fx
 for name, specs in { _katana_deflect_hit = fx and fx.guardHit or {}, _katana_deflect_active = fx and fx.guard or {} } do
@@ -96244,6 +96491,89 @@ film[slot].Transparency = 1 - (1 - film.base) * (k == 0 and 1 - u or u)
 end
 end
 end
+
+MD3.ValAimTable = function(state)
+local S, J, out = state.S, state.joints, {}
+local function at(i, pose) return J[i].C0 * pose[i] * J[i].C1:Inverse() end
+local rest = sample(S, S.clips.Idle, 0)
+local base = at(3, rest):Inverse()
+local back = { (base * at(1, rest)):Inverse(), (base * at(2, rest)):Inverse() }
+for _, name in { "AimOn", "AimOff" } do
+local clip, list = S.clips[name], {}
+for k = 0, clip.kf - 1 do
+local t = clip.len * k / (clip.kf - 1)
+local pose = sample(S, clip, t)
+local gun = at(3, pose)
+local inv = gun:Inverse()
+list[k + 1] = { t = t, pos = gun.Position, w = gun * base, arms = { inv * at(1, pose) * back[1], inv * at(2, pose) * back[2] } }
+end
+local a, b = list[1].pos, list[#list].pos
+for _, x in list do
+local s = math.clamp((x.pos - a):Dot(b - a) / math.max((b - a):Dot(b - a), 1e-6), 0, 1)
+x.p = name == "AimOn" and s or 1 - s
+end
+list.len, list.full = clip.len, (name == "AimOn" and list[#list] or list[1]).w:Inverse()
+out[name] = list
+end
+return out
+end
+MD3.ValAimStep = function(state, now)
+local S, A, I = state.S, state.gunAim, CFrame.identity
+if not (S.clips.AimOn and S.clips.AimOff) then return end
+if not A then
+A = { on = false, p = 0, w = I, arms = { I, I }, arm = 1, since = -10, list = MD3.ValAimTable(state) }
+state.gunAim = A
+end
+if not A.own then
+if now < (A.again or 0) then return end
+A.again = now + 0.5
+local fighter = index(requireModule("FighterController"), "LocalFighter")
+local own = index(index(fighter, "EquippedItem"), "ViewModel")
+if not own or index(own, "Model") ~= state.vm then return end
+A.own = own
+end
+local own = A.own
+local from, to = own._aim_position_attachment, own._aim_lookat_attachment
+if not (from and to and own:IsAimingAnimationEnabled()) then
+A.on, A.p, A.w, A.arms, A.live = false, 0, I, { I, I }, false
+return
+end
+local v, on = own.CurrentAimValue, own._aim_spring.Target >= 1
+if on ~= A.on then
+local start, far = 0, on and A.p > 0.02 or not on and A.p < 0.98
+if far then
+for _, x in ipairs(A.list[on and "AimOn" or "AimOff"]) do
+start = x.t
+if on and x.p >= A.p or not on and x.p <= A.p then break end
+end
+end
+A.on, A.since, A.flip = on, now - start, far and { now, A.w, A.arms, A.p } or nil
+end
+local list = A.list[A.on and "AimOn" or "AimOff"]
+local t = now - A.since
+if not A.on and t >= list.len and v < 0.001 then
+A.p, A.w, A.arms, A.live = 0, I, { I, I }, false
+return
+end
+local x = math.clamp(t / list.len, 0, 1) * (#list - 1)
+local k = math.min(math.floor(x), #list - 2)
+local a, b, u = list[k + 1], list[k + 2], x - k
+local w, p = a.w:Lerp(b.w, u), a.p + (b.p - a.p) * u
+local arms = { a.arms[1]:Lerp(b.arms[1], u), a.arms[2]:Lerp(b.arms[2], u) }
+if A.flip then
+local f = math.clamp((now - A.flip[1]) / 0.1, 0, 1)
+f = f * f * (3 - 2 * f)
+w, p = A.flip[2]:Lerp(w, f), A.flip[4] + (p - A.flip[4]) * f
+for i = 1, 2 do arms[i] = A.flip[3][i]:Lerp(arms[i], f) end
+if f >= 1 then A.flip = nil end
+end
+A.w, A.p, A.arms, A.live = w, p, arms, true
+local root = own.Model.PrimaryPart
+local sight = CFrame.lookAt(from.WorldPosition, to.WorldPosition, from.WorldCFrame.UpVector):ToObjectSpace(root.CFrame)
+local offset = own._root_part_offset_override_inverse or own._root_part_offset_inverse
+local game_ = I:Lerp(offset, v) * I:Lerp(CFrame.new(sight.Position), v) * I:Lerp(sight.Rotation, v)
+root.CFrame *= game_:Inverse() * w * I:Lerp(list.full * offset * sight, p)
+end
 local function step(state, dt, now)
 play(state, now)
 local S = state.S
@@ -96387,6 +96717,7 @@ for i = 4, S.n do
 if state.bones[i] then state.bones[i].Transform = state.inverse[i] * rest[i] end
 end
 hang(state, rest)
+if state.emit then MD3.ValEmitStep(state.emit, rest, nil, 0, nil) end
 if withHands then
 local raw = { state.joints[1].Transform, state.joints[2].Transform }
 carry(state, raw, rest)
@@ -96429,9 +96760,34 @@ state.show = state.show or buildShow(state)
 stepShow(state.show, action and action.clip.name, t, now, action and state.show.serial ~= action.serial)
 state.show.serial = action and action.serial
 end
+if S.meta.show and S.meta.show.emitters then
+if not state.emit then
+state.emit = {}
+state.emit = MD3.ValEmitBuild(state)
+end
+MD3.ValEmitStep(state.emit, pose, action and action.clip.name, t, action and action.serial)
+end
+if S.meta.show and S.meta.show.films then
+state.film = state.film or MD3.ValFilmBuild(state)
+MD3.ValFilmStep(state.film, S.filmData, action and action.clip.name, t, now, action and action.serial or 0, state.aim)
+end
+if S.meta.show and S.meta.show.stream then MD3.ValStreamStep(state, S.meta.show.stream, action and action.clip.name, t) end
 local lower = Vector3.zero
 
-if state.aimAt then
+local A = state.gunAim
+if A and A.own then
+state.aim = A.p
+A.arm += ((not action or action.key == "Fire") and 1 or 0) * math.min(1, dt * 15) - A.arm * math.min(1, dt * 15)
+if A.live and A.arm > 0.01 then
+local gun = state.joints[3]
+local place = gun.C0 * pose[3] * gun.C1:Inverse()
+for i = 1, 2 do
+local j = state.joints[i]
+local arm = j.C0 * pose[i] * j.C1:Inverse()
+j.Transform = j.C0:Inverse() * arm:Lerp(place * A.arms[i] * place:Inverse() * arm, math.min(1, A.arm)) * j.C1
+end
+end
+elseif state.aimAt then
 local camera = workspace.CurrentCamera
 local want = 0
 if camera and (not action or action.key == "Fire") then
@@ -96800,6 +97156,11 @@ local state = states[vm]
 if state then
 stopSlots(state)
 pcall(takeOff, state.hand)
+for _, x in ipairs(state.emit or {}) do x.pe.Enabled = false end
+MD3.ValStreamStop(state)
+for _, x in ipairs(state.film or {}) do
+if x.image then pcall(x.image.Destroy, x.image) end
+end
 states[vm] = nil
 end
 end
@@ -96864,6 +97225,22 @@ end
 end
 end)
 if K.track then K.track(conn) end
+local aimConn = RunService.RenderStepped:Connect(function()
+local was = 8
+pcall(function() was = getthreadidentity() end)
+pcall(function() setthreadidentity(2) end)
+for vm, state in states do
+if state.S and not state.stock and state.S.clips.AimOn and vm.Parent then
+local okA, errA = pcall(MD3.ValAimStep, state, os.clock())
+if not okA and not warned[state.S] then
+warned[state.S] = true
+KQ("LxY skin " .. state.S.name .. " aim: " .. tostring(errA))
+end
+end
+end
+pcall(function() setthreadidentity(was) end)
+end)
+if K.track then K.track(aimConn) end
 end))
 if not ok0 then KQ("Valorant / CODM skins: " .. tostring(err0)) end
 end
