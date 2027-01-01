@@ -11522,6 +11522,32 @@ L.zh = (function() return {
 ["Enable Cosmetic Changes"] = "啟用外觀修改",
 ["Cosmetic features are paused until cosmetic changes are enabled."] = "要先開啟「啟用外觀修改」,外觀功能才會運作。",
 ["Use Custom Loadout"] = "使用自訂外觀",
+["Skin download failed:"] = "皮膚下載失敗：",
+["Download"] = "下載",
+["Retry"] = "重試",
+["Waiting"] = "排隊中",
+["Download %.1f MB"] = "下載 %.1f MB",
+["Update %.1f MB"] = "更新 %.1f MB",
+["Download All Skins"] = "全部下載",
+["Download All Skins (%d left, %.0f MB)"] = "全部下載（剩 %d 款，%.0f MB）",
+["Stop Downloading"] = "停止下載",
+["All skins are downloaded"] = "皮膚都下載好了",
+["Downloaded: %d, failed: %d"] = "下載好 %d 款，失敗 %d 款",
+["Only the pictures are loaded. Press Download on a skin to get it."] = "目前只載了縮圖，想用哪款就按卡片上的「下載」。",
+["Downloaded"] = "已下載",
+["Not downloaded yet."] = "還沒下載。",
+["Stopped."] = "已停止。",
+["Stopped after three failures in a row."] = "連續失敗三次，先停下來了。",
+["Downloaded, but the model could not be made"] = "下載好了，但模型做不出來",
+["GitHub did not answer in time"] = "GitHub 太久沒回應",
+["This file is not on GitHub"] = "GitHub 上沒有這個檔案",
+["GitHub says too many downloads, try again in a few minutes"] = "GitHub 說下載太多次，過幾分鐘再試",
+["GitHub answered with an error"] = "GitHub 回傳錯誤",
+["The file arrived incomplete"] = "檔案沒有下載完整",
+["GitHub could not be reached"] = "連不上 GitHub",
+["This executor cannot save files"] = "這個執行器不能存檔",
+["The file could not be saved, is the disk full?"] = "檔案存不進去，硬碟是不是滿了？",
+["The file could not be unpacked"] = "檔案解不開",
 ["Skin pictures could not be downloaded. Trying again automatically."] = "皮膚縮圖下載失敗，會自動再試。",
 ["Skin pictures downloaded."] = "皮膚縮圖下載好了。",
 ["Downloading skin:"] = "下載皮膚中：",
@@ -23035,6 +23061,7 @@ instance4.TextColor3 = Color3.fromRGB(v86[108], v86[108], 255)
 instance4.TextTransparency = v86[63]
 instance4.ZIndex = 7
 instance4.Parent = frame3
+if K.SkinTile then K.SkinTile(instance2, arg2.Name) end
 local instance5 = Instance.new(v86[128])
 instance5.BorderSizePixel = 0
 instance5.AnchorPoint = Vector2.new(0.5, 0)
@@ -49477,6 +49504,9 @@ if player == localPlayer then
 arg.ViewModelCreated:Fire(name)
 end
 local v127 = arg._store:Get(player, name)
+if player == localPlayer and K.Skins ~= nil then
+K.Skins.ValWanted[name] = type(v127) == "table" and v127.Skin or nil
+end
 if player == localPlayer and K.Skins ~= nil and type(v127) == "table" and not K.Skins.Usable(v127.Skin) then
 v127 = table.clone(v127)
 v127.Skin = nil
@@ -49791,6 +49821,13 @@ end
 
 
 local skins = K.Skins
+if skins ~= nil then
+skins.ValWanted[arg2] = type(arg3) == "table" and arg3.Skin or nil
+if type(arg3) == "table" and type(arg3.Skin) == "string" and skins.ValAbsent(arg3.Skin) then
+arg3 = table.clone(arg3) 
+arg3.Skin = nil
+end
+end
 if skins ~= nil and type(arg3) == "table" and type(arg3.Skin) == "string" and not skins.Usable(arg3.Skin) then
 task.spawn(function()
 local t0 = tick()
@@ -68173,6 +68210,7 @@ fn49(v125)
 fn49(v128)
 fn49(v132)
 local v134 = v123:AddTextBox({ Label = "Search Skins" })
+if K.SkinPanel then K.SkinPanel(v123) end
 local v135 = v123:AddSkinChanger({ HeightMode = "Fill", State = "Loading" })
 local v136 = v126:AddTextBox({ Label = "Search Wraps" })
 local v137 = v126:AddToggle({ Label = "Inverted Wrap" })
@@ -68453,7 +68491,7 @@ return il.c
 end
 end
 do 
-local function fn35() tbl17 .aL(); tbl17 .aE(); tbl17 .hN();local I,W= tbl17 .e1(), tbl17 .dY();return function(l,N,P)local a,e,c=N:AddSection({Title="Cosmetic Runtime",Side="left"}),N:AddSection({Title="Unlock All",Side="left"}),N:AddSection({Title="Community",Side="right"});local E,p,T=a:AddToggle({Label="Enable Cosmetic Changes",OnChanged=function(t)l.CosmeticsConfig:SetRuntimeEnabled(t);P();end}),a:AddLabel({Label="Cosmetic features are paused until cosmetic changes are enabled.",TextColor=Color3.fromRGB(255,190,90)}),a:AddToggle({Label="Use Custom Loadout",Tooltip="Applies the choices from the Skins, Wraps, Charms, and Finishers catalogs.",OnChanged=function(t)l.Cosmetics:SetSkinChangerEnabled(t);P();end});a:AddButton({Label="Reroll Random Cosmetics",OnClick=function()l.Cosmetics:RerollAll();end});do local H=K.Skins;if H and H.GetHandMode then local A=N:AddSection({Title="First-Person Hands",Side="right"});A:AddDropdown({Label="Hands",Options=H.HandModes,Default=H.GetHandMode(),Tooltip="Valorant's own first-person hands with fingers, or the Rivals arms.",CloseOnSelect=true}):OnChanged(function(v)if v then H.SetHandMode(v);end;end);A:AddDropdown({Label="Agent",Options=H.HandAgents,Default=H.GetHandAgent(),Tooltip="Whose hands the Valorant hands are.",CloseOnSelect=true}):OnChanged(function(v)if v then H.SetHandAgent(v);end;end);end;if H and H.GetKillIcon then local B=N:AddSection({Title="Kill Banner",Side="right"});B:AddDropdown({Label="Kill Icon",Options=H.KillIcons,Default=H.GetKillIcon(),Tooltip="Valorant's kill icon at the bottom of the screen. Match Weapon Skin shows the one of the skin in your hand.",CloseOnSelect=true}):OnChanged(function(v)if v then H.SetKillIcon(v);end;end);B:AddToggle({Label="Kill Sounds",Default=H.KillSounds,Tooltip="The kill sounds that belong to the icon or the skin.",OnChanged=function(v)H.SetKillSounds(v);end});B:AddToggle({Label="Champions Glow",Default=H.ChampionsGlow,Tooltip="Champions guns light up from the third kill without dying.",OnChanged=function(v)H.SetChampionsGlow(v);end});end;end;local a,t,x=e:AddToggle({Label="Unlock All Cosmetics",OnChanged=function(S)l.Cosmetics:SetUnlockerEnabled(S);end}),e:AddMultiDropdown({Label="Cosmetic Types to Unlock",Options=W.All,Search=true,OnChanged=function(W)l.CosmeticsConfig:SetUnlockedTypes(W);end}),e:AddMultiDropdown({Label="Cosmetic Rarities to Unlock",Options=I,Search=true,Default={Legendary=true,Mythical=true,Unobtainable=true},OnChanged=function(I)l.CosmeticsConfig:SetUnlockedRarities(I);end});c:AddToggle({Label="Share Skins",Tooltip="Send your skins to other LxY users in this server.",Config={"UserServer","ShareSkins"}});c:AddToggle({Label="Show Active Cosmetics",Tooltip="See the skins of other LxY users who share theirs.",Config={"UserServer","ShowActive"}});local function I(W)E:Set(W.RuntimeEnabled,true);T:Set(W.SkinChangerEnabled,true);a:Set(W.UnlockerEnabled,true);p:SetVisible(not W.RuntimeEnabled);t:Set(W.Types,true);x:Set(W.Rarities,true);P();end;E:OnChanged(function(W)p:SetVisible(not W);end);E:Connect(l.CosmeticsConfig.StateConfigLoaded,I);N=l.CosmeticsConfig:GetStateConfigState();I(N);l.CosmeticsConfig:SetUnlockedTypes(N.Types);l.CosmeticsConfig:SetUnlockedRarities(N.Rarities);end;end
+local function fn35() tbl17 .aL(); tbl17 .aE(); tbl17 .hN();local I,W= tbl17 .e1(), tbl17 .dY();return function(l,N,P)local a,e,c=N:AddSection({Title="Cosmetic Runtime",Side="left"}),N:AddSection({Title="Unlock All",Side="left"}),N:AddSection({Title="Community",Side="right"});local E,p,T=a:AddToggle({Label="Enable Cosmetic Changes",OnChanged=function(t)l.CosmeticsConfig:SetRuntimeEnabled(t);P();end}),a:AddLabel({Label="Cosmetic features are paused until cosmetic changes are enabled.",TextColor=Color3.fromRGB(255,190,90)}),a:AddToggle({Label="Use Custom Loadout",Tooltip="Applies the choices from the Skins, Wraps, Charms, and Finishers catalogs.",OnChanged=function(t)l.Cosmetics:SetSkinChangerEnabled(t);P();end});a:AddButton({Label="Reroll Random Cosmetics",OnClick=function()l.Cosmetics:RerollAll();end});do local H=K.Skins;if H and H.GetHandMode then local A=N:AddSection({Title="First-Person Hands",Side="right"});A:AddDropdown({Label="Hands",Options=H.HandModes,Default=H.GetHandMode(),Tooltip="Valorant's own first-person hands with fingers, or the Rivals arms.",CloseOnSelect=true}):OnChanged(function(v)if v then H.SetHandMode(v);end;end);A:AddDropdown({Label="Agent",Options=H.HandAgents,Default=H.GetHandAgent(),Tooltip="Whose hands the Valorant hands are.",CloseOnSelect=true}):OnChanged(function(v)if v then H.SetHandAgent(v);end;end);if K.SkinPackButton then K.SkinPackButton(A,"hands");end;end;if H and H.GetKillIcon then local B=N:AddSection({Title="Kill Banner",Side="right"});B:AddDropdown({Label="Kill Icon",Options=H.KillIcons,Default=H.GetKillIcon(),Tooltip="Valorant's kill icon at the bottom of the screen. Match Weapon Skin shows the one of the skin in your hand.",CloseOnSelect=true}):OnChanged(function(v)if v then H.SetKillIcon(v);end;end);if K.SkinPackButton then K.SkinPackButton(B,"kill");end;B:AddToggle({Label="Kill Sounds",Default=H.KillSounds,Tooltip="The kill sounds that belong to the icon or the skin.",OnChanged=function(v)H.SetKillSounds(v);end});B:AddToggle({Label="Champions Glow",Default=H.ChampionsGlow,Tooltip="Champions guns light up from the third kill without dying.",OnChanged=function(v)H.SetChampionsGlow(v);end});end;end;local a,t,x=e:AddToggle({Label="Unlock All Cosmetics",OnChanged=function(S)l.Cosmetics:SetUnlockerEnabled(S);end}),e:AddMultiDropdown({Label="Cosmetic Types to Unlock",Options=W.All,Search=true,OnChanged=function(W)l.CosmeticsConfig:SetUnlockedTypes(W);end}),e:AddMultiDropdown({Label="Cosmetic Rarities to Unlock",Options=I,Search=true,Default={Legendary=true,Mythical=true,Unobtainable=true},OnChanged=function(I)l.CosmeticsConfig:SetUnlockedRarities(I);end});c:AddToggle({Label="Share Skins",Tooltip="Send your skins to other LxY users in this server.",Config={"UserServer","ShareSkins"}});c:AddToggle({Label="Show Active Cosmetics",Tooltip="See the skins of other LxY users who share theirs.",Config={"UserServer","ShowActive"}});local function I(W)E:Set(W.RuntimeEnabled,true);T:Set(W.SkinChangerEnabled,true);a:Set(W.UnlockerEnabled,true);p:SetVisible(not W.RuntimeEnabled);t:Set(W.Types,true);x:Set(W.Rarities,true);P();end;E:OnChanged(function(W)p:SetVisible(not W);end);E:Connect(l.CosmeticsConfig.StateConfigLoaded,I);N=l.CosmeticsConfig:GetStateConfigState();I(N);l.CosmeticsConfig:SetUnlockedTypes(N.Types);l.CosmeticsConfig:SetUnlockedRarities(N.Rarities);end;end
 tbl17.im = function()
 local im = tbl17.cache.im
 if not im then
@@ -86397,6 +86435,7 @@ BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ScaleType = Enum.Scale
 Image = item.Image or "rbxassetid://89204837120267",
 }, preview)
 if K.PictureLater then K.PictureLater(image, item.Name) end
+if K.SkinTile then K.SkinTile(preview, item.Name) end
 local title = mk("TextLabel", {
 BackgroundTransparency = 1, Size = UDim2.new(1, -8, 0, 24), Position = UDim2.new(0, 4, 1, -27),
 Font = Enum.Font.GothamMedium, TextSize = 12, Text = tostring(item.Name),
@@ -93911,6 +93950,8 @@ MD3.LYRequire = requireModule
 
 MD3.ValBarIcon = {}
 MD3.ValMissing = {}
+MD3.ValWanted = {} 
+MD3.ValAbsent = function() return false end
 do
 local ok0, err0 = pcall(LPH_NO_VIRTUALIZE(function() 
 local RunService, SoundService, Debris = game:GetService("RunService"), game:GetService("SoundService"), game:GetService("Debris")
@@ -94150,7 +94191,7 @@ end
 
 local PACK_URL = "https://raw.githubusercontent.com/kylekyle10334-cmd/kk/main/skins/"
 local STAMPS = DIR .. "_packs/"
-local net = { packs = {}, busy = {}, told = {}, lost = {} } 
+local net = { packs = {}, busy = {}, told = {}, lost = {}, on = {}, old = {}, why = {} } 
 for id, hash, size in string.gmatch([[
 aeris_knife_blue 1d1a5b78cb 1189981
 aeris_knife_pink 5f84d72825 1194144
@@ -94579,42 +94620,104 @@ if okL and type(inner) == "function" then return inner end
 end
 return nil
 end
-
-
-local function fetch(url, whole)
-local first = net.byRequest == true
-for _, byRequest in { first, not first } do
-local okG, body = pcall(function()
-if not byRequest then return game:HttpGet(url) end
-local req = requester()
-local res = req and req({ Url = url, Method = "GET" })
-return type(res) == "table" and res.Body or nil
+local function reason(text, more) return K.T(text) .. (more and more ~= "" and " (" .. more .. ")" or "") end
+local function timed(seconds, f) 
+local over, okT, res = false, false, nil
+task.spawn(function()
+okT, res = pcall(f)
+over = true
 end)
-if okG and type(body) == "string" and whole(body) then
+local till = os.clock() + seconds
+while not over do
+if K.destroyed or os.clock() > till then return false, "timeout" end
+task.wait(0.05)
+end
+return okT, res
+end
+local function problem(okG, res, size) 
+local text = type(res) == "table" and "HTTP " .. tostring(res.StatusCode) or type(res) == "string" and string.sub(res, 1, 200) or ""
+if not okG and res == "timeout" then return reason("GitHub did not answer in time") end
+local code = string.match(text, "HTTP%D-(%d%d%d)") or string.match(text, "^(%d%d%d):")
+if code == "404" then return reason("This file is not on GitHub", "404") end
+if code == "429" then return reason("GitHub says too many downloads, try again in a few minutes", "429") end
+if code and code ~= "200" and code ~= "206" then return reason("GitHub answered with an error", code) end
+local body = type(res) == "table" and res.Body or okG and res
+if type(body) == "string" and #body > 0 then return reason("The file arrived incomplete", string.format("%d / %d KB", #body // 1024, size // 1024)) end
+return reason("GitHub could not be reached", string.sub(string.gsub(text, "%s+", " "), 1, 100))
+end
+
+local function pieces(url, size, step)
+local req = not net.noPieces and requester()
+if not req then return nil end
+local piece, parts, at = math.max(262144, math.ceil(size / 20)), {}, 0
+while at < size do
+local stop = math.min(size, at + piece) - 1
+local okP, res = timed(30, function()
+return req({ Url = url, Method = "GET", Headers = { Range = string.format("bytes=%d-%d", at, stop) } })
+end)
+if K.destroyed then return nil end
+local body = okP and type(res) == "table" and res.Body
+if type(body) == "string" and at == 0 and #body == size then return body end 
+if type(body) ~= "string" or #body ~= stop - at + 1 or res.StatusCode ~= 206 then
+if okP and at == 0 and type(res) == "table" and (res.StatusCode == 200 or res.StatusCode == 206) then net.noPieces = true end 
+return nil
+end
+table.insert(parts, body)
+at = stop + 1
+step(at / size)
+end
+return table.concat(parts)
+end
+
+
+local function fetch(url, size, step)
+local function whole(b) return type(b) == "string" and #b == size and string.sub(b, 1, 4) == "LYP1" end
+if step then
+local body = pieces(url, size, step)
+if whole(body) then return body end
+if K.destroyed then return nil end
+end
+local first, why = net.byRequest == true, nil
+for _, byRequest in { first, not first } do
+local req = byRequest and requester()
+if req or not byRequest then
+local okG, res = timed(20 + size / 40000, function()
+if byRequest then return req({ Url = url, Method = "GET" }) end
+return game:HttpGet(url)
+end)
+if K.destroyed then return nil end
+local body = res
+if okG and type(res) == "table" then body = res.Body end
+if okG and whole(body) then
 net.byRequest = byRequest
 return body
 end
-if K.destroyed then return nil end
+why = problem(okG, res, size)
 end
-return nil
+end
+return nil, why
 end
 local function say(text, name)
 if MD3.ValQuiet then return end
 task.spawn(pcall, function() tbl17.aB().get():Notify(K.T(text) .. (name and " " .. name or "")) end)
 end
-local function sayOnceReady(text) 
+local function sayOnceReady(text, why) 
 task.spawn(function()
 for _ = 1, 120 do
-if K.destroyed or pcall(function() tbl17.aB().get():Notify(K.T(text)) end) then return end
+if K.destroyed or pcall(function() tbl17.aB().get():Notify(K.T(text) .. (why and "\n" .. why or "")) end) then return end
 task.wait(1)
 end
 end)
 end
-local function unpack(body, stamp)
-local wr, state = K.fn("writefile"), { at = os.clock() }
+local function unpack(body, stamp, tell)
+local save, state = K.fn("writefile"), { at = os.clock() }
 local src = buffer.fromstring(body)
 local n = buffer.readu32(src, 4)
 local at = 8 + n
+local function wr(path, data)
+local okW, errW = pcall(save, path, data)
+if not okW then error({ save = tostring(errW) }) end
+end
 folders(stamp)
 wr(stamp, "unpacking")
 for _, f in HttpService:JSONDecode(buffer.readstring(src, 8, n)) do
@@ -94630,51 +94733,60 @@ end
 at += packed
 folders(DIR .. path)
 wr(DIR .. path, data)
+if tell then tell(math.min(1, at / #body)) end
 rest(state)
 end
 end
 
-local function need(id, mark, title, tries)
-while net.busy[id] do task.wait(0.1) end
+net.here = function(id, mark)
+if net.on[id] == nil then
 local P, stamp = net.packs[id], STAMPS .. id .. ".txt"
 local okF, there = pcall(isf, DIR .. mark)
-there = okF and there and not net.lost[id]
 local okS, was = pcall(function() return isf(stamp) and rdf(stamp) or nil end)
 was = okS and was or nil
-if there and (was == nil or not P or was == P.hash) then return true end
-if not P or not K.fn("writefile") then return false end
+net.on[id] = okF and there and not net.lost[id] and was ~= "unpacking" or false
+net.old[id] = net.on[id] and P ~= nil and was ~= nil and was ~= P.hash
+end
+return net.on[id]
+end
+
+
+local function need(id, mark, tries, step)
+while net.busy[id] do task.wait(0.1) end
+local P, stamp = net.packs[id], STAMPS .. id .. ".txt"
+net.on[id] = nil
+if net.here(id, mark) and not net.old[id] then return true end
+if not P then return false, reason("This file is not on GitHub") end
+if not K.fn("writefile") then return false, reason("This executor cannot save files") end
 net.busy[id] = true
-if title then say("Downloading skin:", title) end
-local good = false
+local why
 for try = 1, tries or 3 do
-local body = fetch(PACK_URL .. id .. "-" .. P.hash .. ".lyp", function(b) return #b == P.size and string.sub(b, 1, 4) == "LYP1" end)
+local body
+body, why = fetch(PACK_URL .. id .. "-" .. P.hash .. ".lyp", P.size, step and function(part) step(part * 0.75) end)
 if K.destroyed then break end
 if body then
+if step then step(0.75) end
 local okU, errU = pcall(function()
-unpack(body, stamp)
+unpack(body, stamp, step and function(part) step(0.75 + part * 0.25) end)
 K.fn("writefile")(stamp, P.hash)
 end)
-good = okU
-if not okU then KQ("[LxY skins] " .. id .. ": " .. tostring(errU)) end
+if okU then
+why = nil
+net.lost[id] = nil
+net.hurry = true 
+else
+local disk = type(errU) == "table" and errU.save
+why = disk and reason("The file could not be saved, is the disk full?", string.sub(disk, 1, 100)) or reason("The file could not be unpacked", string.sub(tostring(errU), 1, 100))
+KQ("[LxY skins] " .. id .. ": " .. tostring(disk or errU))
+end
 break
 end
 if try < (tries or 3) then task.wait(try) end
 end
 net.busy[id] = nil
-if good then
-net.lost[id] = nil
-net.hurry = true 
-end
-if title then
-if good then
-say("Skin ready:", title)
-elseif not net.told[id] then
-net.told[id] = true
-say("Skin download failed, trying again later:", title)
-end
-end
-
-return good or there and was ~= "unpacking" and pcall(function() assert(rdf(stamp) ~= "unpacking") end)
+net.why[id] = why
+net.on[id] = nil
+return net.here(id, mark), why 
 end
 do 
 local short = not isf(DIR .. "_kill/kill.json")
@@ -94895,8 +95007,7 @@ return icon, okM and menu or icon
 end
 for i, row in LIST do
 local name, weapon, id = row[1], row[2], row[3]
-local okF, there = pcall(isf, DIR .. id .. "/skin.json")
-there = okF and there
+local there = net.here(id, id .. "/skin.json")
 if there or net.packs[id] then
 found += 1
 BY[name] = { name = name, weapon = weapon, id = id }
@@ -94966,7 +95077,7 @@ end
 end
 end
 if net.lost._base then
-sayOnceReady("Skin pictures could not be downloaded. Trying again automatically.")
+sayOnceReady("Skin pictures could not be downloaded. Trying again automatically.", net.why._base)
 task.spawn(function()
 for _, pause in { 15, 30, 60, 120, 300, 300, 600, 600, 600 } do
 local till = os.clock() + pause
@@ -94975,7 +95086,7 @@ while os.clock() < till and not net.hurry do
 task.wait(1)
 if K.destroyed then return end
 end
-if need("_base", "_kill/kill.json", nil, 1) then
+if need("_base", "_kill/kill.json", 1) then
 for name in BY do freshen(name) end
 if net.styles then net.styles() end
 sayOnceReady("Skin pictures downloaded.")
@@ -94983,6 +95094,287 @@ return
 end
 end
 end)
+end
+
+
+
+do
+local line, state, tiles, panels = {}, {}, {}, {}
+local now, all, last, lastBad 
+local function packsOf(key) 
+local out = {}
+local function add(id, mark, must)
+if id and net.packs[id] and (not net.here(id, mark) or net.old[id]) then table.insert(out, { id, mark, must }) end
+end
+local S = BY[key]
+if S then add(S.id, S.id .. "/skin.json", true) end
+if net.handPack and (S or key == "hands") then
+local id, mark = net.handPack()
+add(id, mark, not S)
+end
+if net.killPack and (S or key == "kill") then
+local id, mark = net.killPack(S and key)
+add(id, mark, not S)
+end
+return out
+end
+local function megabytes(key)
+local sum = 0
+for _, p in packsOf(key) do sum += net.packs[p[1]].size end
+return sum / 1048576
+end
+local function missing(S) return net.packs[S.id] and (not net.here(S.id, S.id .. "/skin.json") or net.old[S.id]) end
+local function percent(key) return math.floor((state[key] and state[key].at or 0) * 100) end
+local function bar(part)
+local n = math.clamp(math.floor(part * 20 + 0.5), 0, 20)
+return string.rep("█", n) .. string.rep("░", 20 - n)
+end
+local function shown(key) return key == "hands" and K.T("Hands") or key == "kill" and K.T("Kill Banner") or key end
+local function paintTile(ui, name)
+local st = state[name] or {}
+local busy = st.at ~= nil
+ui.fill.Size = UDim2.fromScale(busy and st.at or 0, 1)
+ui.text.Text = busy and percent(name) .. "%" or st.wait and K.T("Waiting") or st.bad and K.T("Retry")
+or string.format(K.T(net.old[BY[name].id] and "Update %.1f MB" or "Download %.1f MB"), net.packs[BY[name].id].size / 1048576)
+ui.why.Visible = st.bad ~= nil
+ui.why.Text = st.bad or ""
+end
+local function paint(key, quiet)
+local list = tiles[key]
+if list then
+local over = not missing(BY[key]) and not (state[key] and (state[key].at or state[key].bad))
+for i = #list, 1, -1 do
+local ui = list[i]
+if ui.root.Parent == nil then
+table.remove(list, i)
+elseif over then
+ui.root:Destroy()
+table.remove(list, i)
+else
+pcall(paintTile, ui, key)
+end
+end
+end
+if quiet then return end
+for _, draw in panels do pcall(draw) end
+end
+net.paint = paint
+
+local function wear(name)
+local wanted = {}
+for weapon, skin in MD3.ValWanted do
+if skin == name then table.insert(wanted, weapon) end
+end
+if #wanted == 0 or not K.LYPrepareSkin then return nil end
+MD3.LYLastError = nil
+if not K.LYPrepareSkin(name) then return tostring(MD3.LYLastError or "?") end
+for _, weapon in wanted do pcall(MD3.ApplyLive, weapon, name) end
+pcall(MD3.RefreshUI)
+return nil
+end
+local function fetchKey(key)
+local packs, total, before = packsOf(key), 0, 0
+for _, p in packs do total += net.packs[p[1]].size end
+for _, p in packs do
+local size, drawn = net.packs[p[1]].size, 0
+local _, why = need(p[1], p[2], 2, function(part)
+state[key].at = math.clamp((before + part * size) / total, 0, 1)
+if os.clock() - drawn > 0.1 then
+drawn = os.clock()
+paint(key)
+end
+end)
+if why and p[3] then return why end 
+before += size
+end
+local S = BY[key]
+if S then
+freshen(key)
+local err = wear(key)
+if err then return K.T("Downloaded, but the model could not be made") .. ": " .. string.sub(err, 1, 120) end
+elseif net.done and net.done[key] then
+task.spawn(net.done[key])
+end
+return nil
+end
+local function closeRun()
+local A = all
+all = nil
+last = string.format(K.T("Downloaded: %d, failed: %d"), A.done - #A.lost, #A.lost)
+if A.lost[1] then last ..= "\n" .. table.concat(A.lost, "\n", 1, math.min(3, #A.lost)) end
+if A.why then last ..= "\n" .. K.T(A.why) end
+lastBad = #A.lost > 0
+end
+local function cancel(A) 
+for i = #line, 1, -1 do
+if A.set[line[i]] then
+state[line[i]] = nil
+A.set[line[i]] = nil
+paint(table.remove(line, i), true)
+end
+end
+end
+local working = false
+local function work()
+if working then return end
+working = true
+task.spawn(function()
+while line[1] and not K.destroyed do
+local key = table.remove(line, 1)
+now, state[key] = key, { at = 0 }
+paint(key)
+local okJ, why = pcall(fetchKey, key)
+if K.destroyed then return end
+if not okJ then KQ("[LxY skins] " .. key .. ": " .. tostring(why)) end
+now = nil
+state[key] = why and { bad = tostring(why) } or nil
+local A = all
+if A and A.set[key] then
+A.set[key] = nil
+A.done += 1
+A.row = why and A.row + 1 or 0
+if why then table.insert(A.lost, key .. ": " .. tostring(why)) end
+if A.row >= 3 then
+A.why = "Stopped after three failures in a row."
+cancel(A)
+end
+if next(A.set) == nil then closeRun() end
+elseif why then
+last, lastBad = shown(key) .. ": " .. tostring(why), true
+say("Skin download failed:", last)
+else
+last, lastBad = K.T("Skin ready:") .. " " .. shown(key), false
+say("Skin ready:", shown(key))
+end
+paint(key)
+end
+working = false
+end)
+end
+net.ask = function(key)
+if key == now then return end
+local at = table.find(line, key)
+if at then table.remove(line, at) end 
+table.insert(line, 1, key)
+state[key] = { wait = true }
+paint(key)
+work()
+end
+net.all = function() 
+if all then
+all.why = "Stopped."
+cancel(all)
+if next(all.set) == nil then closeRun() end
+for _, draw in panels do pcall(draw) end
+return
+end
+local run = { set = {}, of = 0, done = 0, row = 0, lost = {} }
+for _, row in LIST do
+local S = BY[row[1]]
+if S and missing(S) and row[1] ~= now then
+run.set[row[1]] = true
+run.of += 1
+if not table.find(line, row[1]) then table.insert(line, row[1]) end
+state[row[1]] = { wait = true }
+end
+end
+if run.of == 0 then return end
+all, last, lastBad = run, nil, false
+for name in run.set do paint(name, true) end
+paint()
+work()
+end
+
+K.SkinTile = function(host, name)
+local S = BY[name]
+if not S or not missing(S) then return end
+local root = Instance.new("Frame")
+root.Name, root.BackgroundTransparency, root.Size, root.ZIndex = "LYDownload", 1, UDim2.fromScale(1, 1), 8
+local function rounded(x)
+local c = Instance.new("UICorner")
+c.CornerRadius, c.Parent = UDim.new(0, 5), x
+end
+local function label(z)
+local t = Instance.new("TextLabel")
+t.BackgroundTransparency, t.BorderSizePixel, t.Font, t.ZIndex = 1, 0, Enum.Font.GothamMedium, z
+t.TextColor3 = Color3.new(1, 1, 1)
+return t
+end
+local button = Instance.new("TextButton")
+button.Text, button.AutoButtonColor, button.BorderSizePixel, button.ZIndex = "", true, 0, 9
+button.AnchorPoint, button.Position, button.Size = Vector2.new(0.5, 1), UDim2.fromScale(0.5, 1), UDim2.new(1, 0, 0, 20)
+button.BackgroundColor3, button.BackgroundTransparency, button.ClipsDescendants = Color3.fromRGB(28, 30, 38), 0.1, true
+rounded(button)
+local fill = Instance.new("Frame")
+fill.BorderSizePixel, fill.BackgroundColor3, fill.Size, fill.ZIndex = 0, Color3.fromRGB(46, 160, 92), UDim2.fromScale(0, 1), 10
+rounded(fill)
+fill.Parent = button
+local text = label(11)
+text.Size, text.TextSize, text.Parent = UDim2.fromScale(1, 1), 11, button
+button.Parent = root
+local why = label(9)
+why.AnchorPoint, why.Position, why.Size = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -22), UDim2.new(1, 0, 0, 46)
+why.BackgroundColor3, why.BackgroundTransparency, why.TextColor3 = Color3.fromRGB(28, 30, 38), 0.1, Color3.fromRGB(255, 130, 130)
+why.TextSize, why.TextWrapped, why.TextTruncate, why.Visible = 10, true, Enum.TextTruncate.AtEnd, false
+rounded(why)
+why.Parent = root
+button.Activated:Connect(function() net.ask(name) end)
+local ui = { root = root, fill = fill, text = text, why = why }
+paintTile(ui, name)
+root.Parent = host
+tiles[name] = tiles[name] or {}
+table.insert(tiles[name], ui)
+end
+
+K.SkinPanel = function(section)
+local button = section:AddButton({ Label = K.T("Download All Skins"), OnClick = net.all })
+local text = section:AddLabel({ Label = " " })
+local function draw()
+local count, sum = 0, 0
+for _, S in BY do
+if missing(S) then
+count += 1
+sum += net.packs[S.id].size
+end
+end
+button:SetLabel(all and K.T("Stop Downloading") or count == 0 and K.T("All skins are downloaded")
+or string.format(K.T("Download All Skins (%d left, %.0f MB)"), count, sum / 1048576))
+local words
+if all then
+local part = (all.done + (now and all.set[now] and state[now] and state[now].at or 0)) / all.of
+words = string.format("%s %d/%d", bar(part), all.done, all.of)
+if now then words ..= string.format("\n%s %d%%", shown(now), percent(now)) end
+if all.lost[1] then words ..= "\n" .. all.lost[#all.lost] end
+elseif now then
+words = string.format("%s %d%%\n%s", bar(state[now] and state[now].at or 0), percent(now), shown(now))
+else
+words = last or K.T("Only the pictures are loaded. Press Download on a skin to get it.")
+end
+text:SetLabel(words)
+end
+table.insert(panels, draw)
+draw()
+end
+
+K.SkinPackButton = function(section, key)
+local button = section:AddButton({ Label = K.T("Download"), OnClick = function() net.ask(key) end })
+local text = section:AddLabel({ Label = " " })
+local function draw()
+local st, size = state[key] or {}, megabytes(key)
+local open = size > 0 or st.at ~= nil
+button:SetLabel(st.at and percent(key) .. "%" or st.wait and K.T("Waiting") or st.bad and K.T("Retry")
+or open and string.format(K.T("Download %.1f MB"), size) or K.T("Downloaded"))
+text:SetLabel(st.at and bar(st.at) or st.bad or open and K.T("Not downloaded yet.") or " ")
+pcall(function() button:SetVisible(open) end)
+pcall(function() text:SetVisible(open) end)
+end
+table.insert(panels, draw)
+draw()
+end
+end
+MD3.ValAbsent = function(name) 
+local S = BY[name]
+return S ~= nil and not net.here(S.id, S.id .. "/skin.json")
 end
 local function cf(t) return CFrame.new(table.unpack(t)) end
 
@@ -95140,12 +95532,11 @@ end
 local function ensure(name)
 local S = BY[name]
 if not S.here then
-if not need(S.id, S.id .. "/skin.json", name) then return false end
+if not net.here(S.id, S.id .. "/skin.json") then return false end
 S.here = true
 local okI, icon = pcall(asset, S.id .. "/icon.png")
 if okI then S.icon, MD3.ValBarIcon[name] = icon, icon end
 freshen(name)
-if net.kill then task.spawn(net.kill, name) end
 end
 local scripts = LocalPlayer:FindFirstChild("PlayerScripts")
 local root = scripts and scripts:FindFirstChild("Assets") and scripts.Assets:FindFirstChild("ViewModels")
@@ -95338,6 +95729,7 @@ if not n or n == hands.agent then return end
 hands.agent = n
 hands.rig, hands.loading, hands.turn = nil, nil, (hands.turn or 0) + 1
 MD3.ValDropHands()
+net.paint()
 local wr = K.fn("writefile")
 if wr then pcall(wr, AGENT_FILE, name) end
 end
@@ -95345,17 +95737,24 @@ MD3.SetHandMode = function(name)
 local n = table.find(MD3.HandModes, name)
 if not n or n == hands.mode then return end
 hands.mode = n
+net.paint()
 local wr = K.fn("writefile")
 if wr then pcall(wr, HAND_FILE, tostring(n)) end
+end
+net.handPack = function() 
+if hands.mode < 2 then return nil end
+local agent = AGENTS[hands.agent][2]
+return "_hands_" .. (agent == "" and "fade" or string.sub(agent, 1, -2)), "_hands/" .. agent .. "hands.mesh"
 end
 
 local function handModel()
 if hands.rig or hands.loading then return hands.rig end
+local pack, mark = net.handPack()
+if not pack or not net.here(pack, mark) then return nil end
 hands.loading = true
 local agent, turn = AGENTS[hands.agent][2], hands.turn
 task.spawn(function()
 local okL, errL = pcall(function()
-if not need("_hands_" .. (agent == "" and "fade" or string.sub(agent, 1, -2)), "_hands/" .. agent .. "hands.mesh") then error("could not be downloaded") end
 local J = HttpService:JSONDecode(rdf(HANDS .. agent .. "hands.json"))
 local G = HttpService:JSONDecode(rdf(HANDS .. "grips.json"))
 hands.grips, hands.weapons = {}, G.weapons
@@ -96249,24 +96648,18 @@ kill.screen, kill.gui = nil, {}
 if kill.playing and kill.playing.Parent then kill.playing:Destroy() end
 end
 
-local function banners(style)
-if style.here == nil then
-style.here = need("_kill_" .. style.id, KILL_DIR .. style.id .. "_ring.png")
-if not style.here then task.delay(30, function() style.here = nil end) end
+local function bannerHere(style) return net.here("_kill_" .. style.id, KILL_DIR .. style.id .. "_ring.png") end
+net.killPack = function(name) 
+local style = kill.styles[kill.icon] or name and kill.icon == "Match Weapon Skin" and styleOf(name)
+if not style then return nil end
+return "_kill_" .. style.id, KILL_DIR .. style.id .. "_ring.png"
 end
-return style.here
-end
-net.kill = function(name)
-local style = kill.icon == "Match Weapon Skin" and styleOf(name) or kill.styles[kill.icon]
-if style then banners(style) end
-end
-if kill.styles[kill.icon] then task.spawn(net.kill) end
 net.styles = function() 
 if next(kill.styles) then return end
 readStyles()
 local wanted = setting("LxY/kill_icon.txt", "Match Weapon Skin")
 if kill.icon == "Match Weapon Skin" and table.find(MD3.KillIcons, wanted) then kill.icon = wanted end
-if kill.styles[kill.icon] then task.spawn(net.kill) end
+net.paint()
 end
 local function showBanner(style, n)
 local T, g = kill.time, banner(style)
@@ -96333,10 +96726,7 @@ end
 local function celebrate(n)
 if kill.icon == "Off" then return end
 local style = kill.styles[kill.icon] or styleOf(kill.held)
-if style and not style.here then 
-task.spawn(banners, style)
-style = nil
-end
+if style and not bannerHere(style) then style = nil end 
 if kill.sound then pcall(playKill, style, n) end
 if style then
 local okB, errB = pcall(showBanner, style, n)
@@ -96375,18 +96765,19 @@ if not table.find(MD3.KillIcons, name) or name == kill.icon then return end
 kill.icon = name
 store("LxY/kill_icon.txt", name)
 listen()
+kill.preview = nil
+net.paint()
+if kill.styles[name] and bannerHere(kill.styles[name]) then task.spawn(net.done.kill) end
+end
+net.done = { kill = function() 
 local turn = {}
 kill.preview = turn
-if not kill.styles[name] then return end
-task.spawn(function() 
-banners(kill.styles[name])
 for n = 1, 5 do
 if kill.preview ~= turn or K.destroyed then return end
 celebrate(n)
 task.wait(n < 5 and 0.9 or 0)
 end
-end)
-end
+end }
 MD3.KillSounds = kill.sound
 MD3.SetKillSounds = function(on)
 kill.sound = on == true
@@ -96609,7 +97000,7 @@ end
 
 
 K.LYPrepareSkin = function(name)
-if MD3.ValMissing[name] then
+if (MD3.ValMissing[name] or MD3.ValAbsent(name)) then
 return false 
 end
 if not MD3.LYExtraSkins[name] then
@@ -96812,7 +97203,7 @@ return true
 end
 MD3.Repaired = {}
 MD3.Usable = function(name)
-if type(name) == "string" and MD3.ValMissing[name] then
+if type(name) == "string" and (MD3.ValMissing[name] or MD3.ValAbsent(name)) then
 return false 
 end
 if type(name) ~= "string" or MD3.LYExtraSkins[name] == nil then
