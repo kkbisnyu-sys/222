@@ -12815,7 +12815,7 @@ K.Mark("victory effect menu")
             local path = DIR .. "victory_effect.lua"
             if isfile(path) and isfile(DIR .. "assets/vignette.png") then
                 local source = readfile(path)
-                if source:find("function api.Set", 1, true) then
+                if source:find("local function leftDuel", 1, true) then
                     run(source, "victory_effect")
                     return
                 end
@@ -12908,7 +12908,7 @@ K.Mark("victory effect menu")
         end
         main:AddDropdown({
             Label = "Play When",
-            Tooltip = "Enemy down / team wiped count enemies only, whoever got them. A new round ends the effect.",
+            Tooltip = "Enemy down / team wiped count enemies only. My eliminations and enemy down close when the round ends, the others at the next round. Leaving the duel closes it.",
             Options = TRIGGERS,
             Default = chosen,
             OnChanged = function(value)
@@ -12963,7 +12963,7 @@ K.Mark("victory effect menu")
             ["Champions 2021"] = "2021 冠軍",
             ["Champions 2023"] = "2023 冠軍",
             ["Play When"] = "播放時機",
-            ["Enemy down / team wiped count enemies only, whoever got them. A new round ends the effect."] = "「有敵人死」和「敵隊全滅」只看敵人，不管是誰殺的。新回合開始時特效會結束。",
+            ["Enemy down / team wiped count enemies only. My eliminations and enemy down close when the round ends, the others at the next round. Leaving the duel closes it."] = "「有敵人死」「敵隊全滅」只看敵人。「我擊殺」「有敵人死」回合結束就關，另外兩種播到下一回合開始；離開對戰一律關。",
             ["My eliminations"] = "我擊殺時",
             ["Match win"] = "整場勝利最後一殺",
             ["Any enemy down"] = "有敵人死",
