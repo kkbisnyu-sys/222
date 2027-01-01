@@ -94230,7 +94230,7 @@ codm_karambit 85ce67a7c8 1442367
 codm_krm_glorious_blaze b90890febf 807169
 codm_locus_demonic 55af8b84b2 1865572
 codm_moonstone b011099854 923450
-codm_static_hv_mythic 89a025e4b5 58577171
+codm_static_hv_mythic 9adda645fd 58662315
 default_knife 477119e0ad 272766
 delta_black_hawk 3ad9d5d9de 743262
 delta_black_sea 46e3dde7a7 1712913
