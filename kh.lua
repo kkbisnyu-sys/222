@@ -11522,6 +11522,8 @@ L.zh = (function() return {
 ["Enable Cosmetic Changes"] = "啟用外觀修改",
 ["Cosmetic features are paused until cosmetic changes are enabled."] = "要先開啟「啟用外觀修改」,外觀功能才會運作。",
 ["Use Custom Loadout"] = "使用自訂外觀",
+["Skin pictures could not be downloaded. Trying again automatically."] = "皮膚縮圖下載失敗，會自動再試。",
+["Skin pictures downloaded."] = "皮膚縮圖下載好了。",
 ["Downloading skin:"] = "下載皮膚中：",
 ["Skin ready:"] = "皮膚下載好了：",
 ["Skin download failed, trying again later:"] = "皮膚下載失敗，等等會再試：",
@@ -23004,6 +23006,7 @@ imageLabel.Position = UDim2.fromScale(0.5, 0.5)
 imageLabel.Size = arg2.ImageSize or UDim2.fromOffset(v86[91], 100)
 imageLabel.ScaleType = Enum.ScaleType.Fit
 imageLabel.Image = arg2.Image or "rbxassetid://89204837120267"
+if K.PictureLater then K.PictureLater(imageLabel, arg2.Name) end
 imageLabel.Parent = frame2
 local frame3 = Instance.new("Frame")
 frame3.AnchorPoint = Vector2.new(1, 0)
@@ -86393,6 +86396,7 @@ local image = mk("ImageLabel", {
 BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Fit,
 Image = item.Image or "rbxassetid://89204837120267",
 }, preview)
+if K.PictureLater then K.PictureLater(image, item.Name) end
 local title = mk("TextLabel", {
 BackgroundTransparency = 1, Size = UDim2.new(1, -8, 0, 24), Position = UDim2.new(0, 4, 1, -27),
 Font = Enum.Font.GothamMedium, TextSize = 12, Text = tostring(item.Name),
@@ -94146,7 +94150,7 @@ end
 
 local PACK_URL = "https://raw.githubusercontent.com/kylekyle10334-cmd/kk/main/skins/"
 local STAMPS = DIR .. "_packs/"
-local net = { packs = {}, busy = {}, told = {} }
+local net = { packs = {}, busy = {}, told = {}, lost = {} } 
 for id, hash, size in string.gmatch([[
 aeris_knife_blue 1d1a5b78cb 1189981
 aeris_knife_pink 5f84d72825 1194144
@@ -94566,19 +94570,45 @@ if not (isd and isd(d)) then pcall(mk, d) end
 end
 end
 end
-local function fetch(url)
-local okG, body = pcall(function() return game:HttpGet(url) end)
-if okG and type(body) == "string" and body ~= "" then return body end
-local req = K.fn("request") or K.fn("http_request")
-if req then
-local okR, res = pcall(req, { Url = url, Method = "GET" })
-if okR and type(res) == "table" and res.StatusCode == 200 then return res.Body end
+local function requester()
+local f = K.fn("request") or K.fn("http_request")
+if f then return f end
+for _, lib in { "syn", "http", "fluxus" } do
+local okL, inner = pcall(function() return getgenv()[lib].request end)
+if okL and type(inner) == "function" then return inner end
+end
+return nil
+end
+
+
+local function fetch(url, whole)
+local first = net.byRequest == true
+for _, byRequest in { first, not first } do
+local okG, body = pcall(function()
+if not byRequest then return game:HttpGet(url) end
+local req = requester()
+local res = req and req({ Url = url, Method = "GET" })
+return type(res) == "table" and res.Body or nil
+end)
+if okG and type(body) == "string" and whole(body) then
+net.byRequest = byRequest
+return body
+end
+if K.destroyed then return nil end
 end
 return nil
 end
 local function say(text, name)
 if MD3.ValQuiet then return end
 task.spawn(pcall, function() tbl17.aB().get():Notify(K.T(text) .. (name and " " .. name or "")) end)
+end
+local function sayOnceReady(text) 
+task.spawn(function()
+for _ = 1, 120 do
+if K.destroyed or pcall(function() tbl17.aB().get():Notify(K.T(text)) end) then return end
+task.wait(1)
+end
+end)
 end
 local function unpack(body, stamp)
 local wr, state = K.fn("writefile"), { at = os.clock() }
@@ -94604,11 +94634,11 @@ rest(state)
 end
 end
 
-local function need(id, mark, title)
+local function need(id, mark, title, tries)
 while net.busy[id] do task.wait(0.1) end
 local P, stamp = net.packs[id], STAMPS .. id .. ".txt"
 local okF, there = pcall(isf, DIR .. mark)
-there = okF and there
+there = okF and there and not net.lost[id]
 local okS, was = pcall(function() return isf(stamp) and rdf(stamp) or nil end)
 was = okS and was or nil
 if there and (was == nil or not P or was == P.hash) then return true end
@@ -94616,10 +94646,10 @@ if not P or not K.fn("writefile") then return false end
 net.busy[id] = true
 if title then say("Downloading skin:", title) end
 local good = false
-for try = 1, 3 do
-local body = fetch(PACK_URL .. id .. "-" .. P.hash .. ".lyp")
+for try = 1, tries or 3 do
+local body = fetch(PACK_URL .. id .. "-" .. P.hash .. ".lyp", function(b) return #b == P.size and string.sub(b, 1, 4) == "LYP1" end)
 if K.destroyed then break end
-if body and #body == P.size and string.sub(body, 1, 4) == "LYP1" then
+if body then
 local okU, errU = pcall(function()
 unpack(body, stamp)
 K.fn("writefile")(stamp, P.hash)
@@ -94628,9 +94658,13 @@ good = okU
 if not okU then KQ("[LxY skins] " .. id .. ": " .. tostring(errU)) end
 break
 end
-if try < 3 then task.wait(try) end
+if try < (tries or 3) then task.wait(try) end
 end
 net.busy[id] = nil
+if good then
+net.lost[id] = nil
+net.hurry = true 
+end
 if title then
 if good then
 say("Skin ready:", title)
@@ -94645,9 +94679,13 @@ end
 do 
 local short = not isf(DIR .. "_kill/kill.json")
 for _, row in LIST do
-if net.packs[row[3]] and not isf(DIR .. row[3] .. "/skin.json") then short = true break end
+if net.packs[row[3]] and not isf(DIR .. row[3] .. "/skin.json") then
+short = true
+
+if not isf(DIR .. "_thumb/" .. row[3] .. ".png") then net.lost._base = true break end
 end
-if short then need("_base", "_kill/kill.json") end
+end
+if short and not need("_base", "_kill/kill.json") then net.lost._base = true end
 end
 
 local CHARMS = [=[
@@ -94848,6 +94886,13 @@ xenohunter_knife=Root|.0006,.1769,.1697,.215,.8633,.4565,-.748,.4461,-.4913,-.62
 yoru_s_stylish_butterfly_comb=Handle_R|-.0023,-.182,.0468,-.0493,.8941,.4451,-.7873,.2394,-.5682,-.6146,-.3784,.6921
 ]=]
 local BY, found = {}, 0
+
+local function pictures(id, there)
+local okI, icon = pcall(asset, there and id .. "/icon.png" or "_thumb/" .. id .. ".png")
+icon = okI and icon or ""
+local okM, menu = pcall(asset, there and id .. "/menu.png" or "_thumb/" .. id .. ".png") 
+return icon, okM and menu or icon
+end
 for i, row in LIST do
 local name, weapon, id = row[1], row[2], row[3]
 local okF, there = pcall(isf, DIR .. id .. "/skin.json")
@@ -94855,11 +94900,8 @@ there = okF and there
 if there or net.packs[id] then
 found += 1
 BY[name] = { name = name, weapon = weapon, id = id }
-local okI, icon = pcall(asset, there and id .. "/icon.png" or "_thumb/" .. id .. ".png")
-icon = okI and icon or ""
-BY[name].icon = icon
-local okM, menu = pcall(asset, there and id .. "/menu.png" or "_thumb/" .. id .. ".png") 
-menu = okM and menu or icon
+local icon, menu = pictures(id, there)
+BY[name].icon, BY[name].menu = icon, menu
 MD3.ValBarIcon[name] = icon
 if icon ~= "" then pcall(function() 
 local old = index(requireModule("ItemLibrary"), "ViewModels")[name]
@@ -94878,6 +94920,70 @@ if i % 25 == 0 then task.wait() end
 end
 KQ(string.format("[LxY skins] Valorant / CODM: %d of %d in %s", found, #LIST, DIR))
 if found == 0 then return end
+
+local cards, many = {}, 0 
+K.PictureLater = function(label, name)
+local S = BY[name]
+if not S or S.menu ~= "" then return end
+many += 1
+if many > 600 then 
+many = 0
+for old in cards do
+if old.Parent then many += 1 else cards[old] = nil end
+end
+end
+cards[label] = name
+end
+local function freshen(name) 
+local S = BY[name]
+if S.menu ~= "" then return end
+local okF, there = pcall(isf, DIR .. S.id .. "/skin.json")
+local icon, menu = pictures(S.id, okF and there)
+if menu == "" then return end
+if icon ~= "" then S.icon, MD3.ValBarIcon[name] = icon, icon end
+S.menu = menu
+pcall(function()
+local mine = MD3.CustomCosmetics[name]
+mine.Image, mine.ImageHighResolution = menu, menu
+end)
+pcall(function()
+local entry = index(requireModule("CosmeticLibrary"), "Cosmetics")[name]
+if entry then entry.Image, entry.ImageHighResolution = menu, menu end
+end)
+pcall(function()
+local entry = index(requireModule("ItemLibrary"), "ViewModels")[name]
+if entry and S.icon ~= "" then entry.Image, entry.ImageHighResolution = S.icon, S.icon end
+end)
+pcall(function() 
+local catalog = tbl17.cache.eT
+if catalog then catalog.c.Images[name] = menu end
+end)
+for label, skin in cards do
+if skin == name then
+cards[label] = nil
+pcall(function() label.Image = menu end)
+end
+end
+end
+if net.lost._base then
+sayOnceReady("Skin pictures could not be downloaded. Trying again automatically.")
+task.spawn(function()
+for _, pause in { 15, 30, 60, 120, 300, 300, 600, 600, 600 } do
+local till = os.clock() + pause
+net.hurry = nil
+while os.clock() < till and not net.hurry do
+task.wait(1)
+if K.destroyed then return end
+end
+if need("_base", "_kill/kill.json", nil, 1) then
+for name in BY do freshen(name) end
+if net.styles then net.styles() end
+sayOnceReady("Skin pictures downloaded.")
+return
+end
+end
+end)
+end
 local function cf(t) return CFrame.new(table.unpack(t)) end
 
 local function load(S)
@@ -95038,6 +95144,7 @@ if not need(S.id, S.id .. "/skin.json", name) then return false end
 S.here = true
 local okI, icon = pcall(asset, S.id .. "/icon.png")
 if okI then S.icon, MD3.ValBarIcon[name] = icon, icon end
+freshen(name)
 if net.kill then task.spawn(net.kill, name) end
 end
 local scripts = LocalPlayer:FindFirstChild("PlayerScripts")
@@ -96041,16 +96148,20 @@ MD3.ValStates = states
 
 local KILL_DIR = "_kill/"
 local kill = { n = 0, last = -1e9, seen = setmetatable({}, { ["_" .. "_mode"] = "k" }), top = false, styles = {}, gui = {} }
-do
+MD3.KillIcons = {}
+local function readStyles()
 local okK, J = pcall(function() return HttpService:JSONDecode(rdf(DIR .. KILL_DIR .. "kill.json")) end)
 if not okK then J = { time = { icon = 0.055, ring = 0.05, base = 0.12, pip = 0.16, splash = 0.035, hold = 2.1, out = 0.35, top = 3, reset = 60 }, styles = {}, match = {} } end
 kill.time, kill.match = J.time, J.match
-MD3.KillIcons = { "Off", "Match Weapon Skin" }
+table.clear(MD3.KillIcons)
+table.insert(MD3.KillIcons, "Off")
+table.insert(MD3.KillIcons, "Match Weapon Skin")
 for _, style in J.styles do
 table.insert(MD3.KillIcons, style.name)
 kill.styles[style.name], kill.styles[style.id] = style, style
 end
 end
+readStyles()
 local function setting(file, default)
 local okS, text = pcall(function() return isf(file) and rdf(file) end)
 return okS and text or default
@@ -96150,6 +96261,13 @@ local style = kill.icon == "Match Weapon Skin" and styleOf(name) or kill.styles[
 if style then banners(style) end
 end
 if kill.styles[kill.icon] then task.spawn(net.kill) end
+net.styles = function() 
+if next(kill.styles) then return end
+readStyles()
+local wanted = setting("LxY/kill_icon.txt", "Match Weapon Skin")
+if kill.icon == "Match Weapon Skin" and table.find(MD3.KillIcons, wanted) then kill.icon = wanted end
+if kill.styles[kill.icon] then task.spawn(net.kill) end
+end
 local function showBanner(style, n)
 local T, g = kill.time, banner(style)
 for _, other in kill.gui do other.root.Visible = other == g end
