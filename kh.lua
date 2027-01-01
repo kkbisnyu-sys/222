@@ -94185,6 +94185,7 @@ local LIST = {
 { "Grau 5.56 Dragon Fury", "Assault Rifle", "grau556_dragon_fury" },
 { "ICR Wisteria", "Assault Rifle", "icr_wisteria" },
 { "ICR-1 Gilded", "Assault Rifle", "icr1_gilded" },
+{ "ISO Hemlock Mythic", "Assault Rifle", "codm_iso_hemlock_mythic" },
 { "Ion Vandal", "Assault Rifle", "ion_vandal" },
 { "Kilo 141 Anime", "Assault Rifle", "kilo141_anime" },
 { "Krig 6 Ice Dragon", "Assault Rifle", "krig6_ice_dragon" },
@@ -94463,6 +94464,7 @@ champions_phantom 8bcb951771 922164
 classic 166df27290 402458
 codm_ak47_candy 0a40ae6030 4262589
 codm_dlq33_holidays 5dbb081ed3 997020
+codm_iso_hemlock_mythic a0b2f47b6e 83373358
 codm_karambit 8c61703294 1990098
 codm_krm_glorious_blaze 9e46764d8e 807199
 codm_locus_demonic f1de7bde43 1865570
@@ -94677,7 +94679,7 @@ _kill_recon 64db16b7a1 268370
 _kill_singularity 7822e05449 307235
 _kill_solarstride fc8b9930d1 291939
 _kill_xenohunter a7cfcecb21 198367
-_base 500739875d 1092888
+_base 4ec07cfa30 1097901
 ]], "(%S+) (%S+) (%d+)") do
 net.packs[id] = { hash = hash, size = tonumber(size) }
 end
@@ -95095,6 +95097,7 @@ champions_phantom=Root2|-.0905,-.0507,-.4906,-.9983,.0381,-.0441,.0384,.9992,-.0
 classic=Root2|-.0604,.0965,-.7783,-.9973,.028,-.068,.0232,.9973,.0699,.0697,.0681,-.9952
 codm_ak47_candy=v_weapon.ak47_parent|-.1404,.2265,-.1073,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
 codm_dlq33_holidays=tag_weapon|-.1818,-.1681,.5578,-1,-0,-0,-0,1,0,0,-0,-1
+codm_iso_hemlock_mythic=@Bone_Wea_020|.163,.3691,.2433,.9981,.0008,-.0621,-.0609,-.1817,-.9815,-.012,.9833,-.1813
 codm_karambit=Root2|.0219,.5069,.1002,-.7593,-.3789,.5291,-.0443,-.7811,-.6229,.6492,-.4964,.5763
 codm_krm_glorious_blaze=Root|-.0826,.1128,.2457,-.9987,.0082,-.0506,.0081,1,.0022,.0506,.0018,-.9987
 codm_locus_demonic=tag_weapon|-.1169,-.0824,.3853,-1,-0,-0,-0,1,0,0,-0,-1
@@ -96522,11 +96525,27 @@ for _, x in ipairs(list) do
 local f = x.spec
 local frames = data[f.part]
 local k
+
+local key, alpha = f.keys and clip and f.keys[clip], 1
+if key then
+local ms, last = t * 1000, key[#key]
+alpha = ms >= last[1] and last[2] or 0
+for i = 1, #key - 1 do
+local p, q = key[i], key[i + 1]
+if ms >= p[1] and ms <= q[1] then alpha = p[2] + (q[2] - p[2]) * (ms - p[1]) / math.max(q[1] - p[1], 1) break end
+end
+end
 if f.clip then
-if frames and clip and f.clip[clip] and t >= f.t0 and not (f.pick and serial % f.pick[2] ~= f.pick[1]) then
+if clip and f.clip[clip] and not (f.pick and serial % f.pick[2] ~= f.pick[1]) then
+if f.n == 0 then
+k = 1
+elseif frames and not f.t0 then
+k = math.floor(t * f.fps) % #frames + 1
+elseif frames and t >= f.t0 then
 k = math.floor((t - f.t0) * f.fps) + 1
 if f.at then k = f.at[k] else k = k <= #frames and k or nil end
 if k == 0 then k = nil end
+end
 end
 else
 k = frames and math.floor((now + x.shift) * f.fps) % #frames + 1 or 1
@@ -96534,8 +96553,12 @@ for _, w in clip and f.off and f.off[clip] or {} do
 if t * 1000 >= w[1] and t * 1000 < w[2] then k = nil end
 end
 end
+if alpha <= 0.01 then k = nil end
 local on = k ~= nil
-if not f.aim and (x.part.Transparency < 0.5) ~= on then x.part.Transparency = on and 0.02 or 1 end
+if f.keys or f.solid then
+local clear = on and 1 - (f.solid and 1 or 0.98) * alpha or 1
+if math.abs(x.part.Transparency - clear) > 0.005 then x.part.Transparency = clear end
+elseif not f.aim and (x.part.Transparency < 0.5) ~= on then x.part.Transparency = on and 0.02 or 1 end
 if f.aim then
 local clear = on and 1 - 0.98 * (aim or 0) or 1
 if math.abs(x.part.Transparency - clear) > 0.01 then x.part.Transparency = clear end
