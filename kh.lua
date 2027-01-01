@@ -12761,226 +12761,210 @@ end
 end
 end)()
 K.Mark("victory effect menu")
---==========================================================================
---  Victory Effect (Champions 2021 / 2023) buttons. The effect itself stays a separate GPL-3.0 script
---  (workspace victory_effect/, or downloaded from the kk repo); this tab only loads it and sets it up.
---==========================================================================
-;(function() -- own function: the main chunk is at the local register limit
-    local HttpService = game:GetService("HttpService")
-    local DIR = "victory_effect/"
-    local LOADER = "https://raw.githubusercontent.com/kylekyle10334-cmd/kk/main/victory_effect/load.lua"
-    local AUTOLOAD = DIR .. "menu_on.txt"
 
-    local VERSIONS = { "Champions 2021", "Champions 2023" }
-    local TRIGGERS = { "My eliminations", "Match win", "Any enemy down", "Enemy team wiped" }
-    local TRIGGER_KEY = { ["My eliminations"] = "kill", ["Match win"] = "win", ["Any enemy down"] = "death", ["Enemy team wiped"] = "wipe" }
 
-    local Fx = {}
-    K.VictoryFx = Fx
 
-    local owned -- the instance this copy of LxY loaded, destroyed again on unload
-    local loading = false
 
-    local function running()
-        local api = getgenv().VictoryEffect
-        return type(api) == "table" and api.Set and api or nil
-    end
+;(function() 
+local HttpService = game:GetService("HttpService")
+local DIR = "victory_effect/"
+local LOADER = "https://raw.githubusercontent.com/kylekyle10334-cmd/kk/main/victory_effect/load.lua"
+local AUTOLOAD = DIR .. "menu_on.txt"
+local VERSIONS = { "Champions 2021", "Champions 2023" }
+local TRIGGERS = { "My eliminations", "Match win", "Any enemy down", "Enemy team wiped" }
+local TRIGGER_KEY = { ["My eliminations"] = "kill", ["Match win"] = "win", ["Any enemy down"] = "death", ["Enemy team wiped"] = "wipe" }
+local Fx = {}
+K.VictoryFx = Fx
+local owned 
+local loading = false
+local function running()
+local api = getgenv().VictoryEffect
+return type(api) == "table" and api.Set and api or nil
+end
+local function settings()
+local api = running()
+if api then return api.Config end
+local config = { mode = 23, trigger = "win", giant = true, enabled = true, volume = 1 }
+pcall(function()
+if isfile(DIR .. "config.json") then
+for key, value in HttpService:JSONDecode(readfile(DIR .. "config.json")) do
+config[key] = value
+end
+end
+end)
+return config
+end
+local function run(source, name)
+local chunk = assert(loadstring(source, name))
+chunk()
+end
+local function load(say)
+while loading do task.wait(0.1) end
+local api = running()
+if api then return api end
+loading = true
+getgenv().VictoryEffectQuiet = true
+local ok, err = pcall(function()
+local path = DIR .. "victory_effect.lua"
+if isfile(path) and isfile(DIR .. "assets/vignette.png") then
+local source = readfile(path)
+if source:find("local function leftDuel", 1, true) then
+run(source, "victory_effect")
+return
+end
+end
+say("Downloading Victory Effect...")
+run(game:HttpGet(LOADER), "victory_effect_load")
+end)
+getgenv().VictoryEffectQuiet = nil
+loading = false
+api = running()
+if not api then
+say("Victory Effect could not load")
+warn("[LxY victory] " .. tostring(ok and "old version downloaded" or err))
+return nil
+end
+owned = api
+if K.destroyed then
+api.Destroy()
+return nil
+end
+return api
+end
 
-    local function settings()
-        local api = running()
-        if api then return api.Config end
-        local config = { mode = 23, trigger = "win", giant = true, enabled = true, volume = 1 }
-        pcall(function()
-            if isfile(DIR .. "config.json") then
-                for key, value in HttpService:JSONDecode(readfile(DIR .. "config.json")) do
-                    config[key] = value
-                end
-            end
-        end)
-        return config
-    end
-
-    local function run(source, name)
-        local chunk = assert(loadstring(source, name))
-        chunk()
-    end
-
-    local function load(say)
-        while loading do task.wait(0.1) end
-        local api = running()
-        if api then return api end
-        loading = true
-        getgenv().VictoryEffectQuiet = true
-        local ok, err = pcall(function()
-            local path = DIR .. "victory_effect.lua"
-            if isfile(path) and isfile(DIR .. "assets/vignette.png") then
-                local source = readfile(path)
-                if source:find("local function leftDuel", 1, true) then
-                    run(source, "victory_effect")
-                    return
-                end
-            end
-            say("Downloading Victory Effect...")
-            run(game:HttpGet(LOADER), "victory_effect_load")
-        end)
-        getgenv().VictoryEffectQuiet = nil
-        loading = false
-        api = running()
-        if not api then
-            say("Victory Effect could not load")
-            warn("[LxY victory] " .. tostring(ok and "old version downloaded" or err))
-            return nil
-        end
-        owned = api
-        if K.destroyed then
-            api.Destroy()
-            return nil
-        end
-        return api
-    end
-
-    -- a setting changed in the menu: tell the running effect, or just write its config file
-    local function set(key, value)
-        local api = running()
-        if api then
-            api.Set(key, value)
-            return
-        end
-        pcall(function()
-            local config = settings()
-            config[key] = value
-            if not isfolder("victory_effect") then makefolder("victory_effect") end
-            writefile(DIR .. "config.json", HttpService:JSONEncode(config))
-        end)
-    end
-
-    local function wanted()
-        local ok, value = pcall(function() return isfile(AUTOLOAD) end)
-        return ok and value == true
-    end
-
-    K.onUnload(function()
-        if owned and getgenv().VictoryEffect == owned then
-            pcall(owned.Destroy)
-        end
-    end)
-
-    function Fx.Build(combat, notify)
-        local function say(text)
-            if notify then pcall(notify, K.T and K.T(text) or text) else warn("[LxY victory] " .. text) end
-        end
-
-        local tab = combat:AddTab({
-            Label = "Victory Effect",
-            Icon = "rbxassetid://140427675871522",
-            Description = "Champions 2021 / 2023 finisher effect.",
-        })
-        local grid = tab:Grid({ Columns = 2 })
-        local main = grid:AddSection({ Title = "Victory Effect", Side = "left" })
-        local try = grid:AddSection({ Title = "Preview", Side = "right" })
-        local config = settings()
-
-        main:AddToggle({
-            Label = "Enable Victory Effect",
-            Default = wanted() and config.enabled == true,
-            OnChanged = function(on)
-                task.spawn(function()
-                    if on then
-                        if not load(say) then return end
-                        set("enabled", true)
-                        pcall(writefile, AUTOLOAD, "1")
-                    elseif wanted() then
-                        pcall(delfile, AUTOLOAD)
-                        set("enabled", false)
-                    end
-                end)
-            end,
-        })
-        main:AddDropdown({
-            Label = "Effect Version",
-            Options = VERSIONS,
-            Default = config.mode == 21 and VERSIONS[1] or VERSIONS[2],
-            OnChanged = function(value) set("mode", value == VERSIONS[1] and 21 or 23) end,
-        })
-        local chosen = "Match win"
-        for label, key in TRIGGER_KEY do
-            if key == config.trigger then chosen = label end
-        end
-        main:AddDropdown({
-            Label = "Play When",
-            Tooltip = "Enemy down / team wiped count enemies only. My eliminations and enemy down close when the round ends, the others at the next round. Leaving the duel closes it.",
-            Options = TRIGGERS,
-            Default = chosen,
-            OnChanged = function(value)
-                if TRIGGER_KEY[value] and TRIGGER_KEY[value] ~= settings().trigger then
-                    set("trigger", TRIGGER_KEY[value])
-                end
-            end,
-        })
-        main:AddToggle({
-            Label = "Giant Player (2021)",
-            Default = config.giant == true,
-            OnChanged = function(on) set("giant", on) end,
-        })
-        main:AddSlider({
-            Label = "Effect Volume",
-            Min = 0,
-            Max = 100,
-            Step = 1,
-            Default = math.floor((config.volume or 1) * 100 + 0.5),
-            OnChanged = function(value) set("volume", value / 100) end,
-        })
-
-        local function preview(mode)
-            task.spawn(function()
-                local api = load(say)
-                if api and not api.Preview(mode) then
-                    say("Preview failed (your character must be alive)")
-                end
-            end)
-        end
-        try:AddButton({ Label = "Preview 2021", OnClick = function() preview(21) end })
-        try:AddButton({ Label = "Preview 2023", OnClick = function() preview(23) end })
-        try:AddButton({
-            Label = "Stop Effect",
-            OnClick = function()
-                local api = running()
-                if api then api.Stop() end
-            end,
-        })
-
-        if wanted() then
-            task.spawn(load, say)
-        end
-    end
-
-    if K.L10N and K.L10N.zh then
-        for english, chinese in {
-            ["Victory Effect"] = "勝利特效",
-            ["Champions 2021 / 2023 finisher effect."] = "2021／2023 冠軍終結特效。",
-            ["Enable Victory Effect"] = "啟用勝利特效",
-            ["Effect Version"] = "特效版本",
-            ["Champions 2021"] = "2021 冠軍",
-            ["Champions 2023"] = "2023 冠軍",
-            ["Play When"] = "播放時機",
-            ["Enemy down / team wiped count enemies only. My eliminations and enemy down close when the round ends, the others at the next round. Leaving the duel closes it."] = "「有敵人死」「敵隊全滅」只看敵人。「我擊殺」「有敵人死」回合結束就關，另外兩種播到下一回合開始；離開對戰一律關。",
-            ["My eliminations"] = "我擊殺時",
-            ["Match win"] = "整場勝利最後一殺",
-            ["Any enemy down"] = "有敵人死",
-            ["Enemy team wiped"] = "敵隊全滅（每回合）",
-            ["Giant Player (2021)"] = "巨人（2021）",
-            ["Effect Volume"] = "特效音量",
-            ["Preview"] = "預覽",
-            ["Preview 2021"] = "預覽 2021",
-            ["Preview 2023"] = "預覽 2023",
-            ["Stop Effect"] = "停止特效",
-            ["Downloading Victory Effect..."] = "正在下載勝利特效…",
-            ["Victory Effect could not load"] = "勝利特效載入失敗",
-            ["Preview failed (your character must be alive)"] = "預覽失敗（角色要活著）",
-        } do
-            K.L10N.zh[english] = K.L10N.zh[english] or chinese
-        end
-    end
+local function set(key, value)
+local api = running()
+if api then
+api.Set(key, value)
+return
+end
+pcall(function()
+local config = settings()
+config[key] = value
+if not isfolder("victory_effect") then makefolder("victory_effect") end
+writefile(DIR .. "config.json", HttpService:JSONEncode(config))
+end)
+end
+local function wanted()
+local ok, value = pcall(function() return isfile(AUTOLOAD) end)
+return ok and value == true
+end
+K.onUnload(function()
+if owned and getgenv().VictoryEffect == owned then
+pcall(owned.Destroy)
+end
+end)
+function Fx.Build(combat, notify)
+local function say(text)
+if notify then pcall(notify, K.T and K.T(text) or text) else warn("[LxY victory] " .. text) end
+end
+local tab = combat:AddTab({
+Label = "Victory Effect",
+Icon = "rbxassetid://140427675871522",
+Description = "Champions 2021 / 2023 finisher effect.",
+})
+local grid = tab:Grid({ Columns = 2 })
+local main = grid:AddSection({ Title = "Victory Effect", Side = "left" })
+local try = grid:AddSection({ Title = "Preview", Side = "right" })
+local config = settings()
+main:AddToggle({
+Label = "Enable Victory Effect",
+Default = wanted() and config.enabled == true,
+OnChanged = function(on)
+task.spawn(function()
+if on then
+if not load(say) then return end
+set("enabled", true)
+pcall(writefile, AUTOLOAD, "1")
+elseif wanted() then
+pcall(delfile, AUTOLOAD)
+set("enabled", false)
+end
+end)
+end,
+})
+main:AddDropdown({
+Label = "Effect Version",
+Options = VERSIONS,
+Default = config.mode == 21 and VERSIONS[1] or VERSIONS[2],
+OnChanged = function(value) set("mode", value == VERSIONS[1] and 21 or 23) end,
+})
+local chosen = "Match win"
+for label, key in TRIGGER_KEY do
+if key == config.trigger then chosen = label end
+end
+main:AddDropdown({
+Label = "Play When",
+Tooltip = "Enemy down / team wiped count enemies only. My eliminations and enemy down close when the round ends, the others at the next round. Leaving the duel closes it.",
+Options = TRIGGERS,
+Default = chosen,
+OnChanged = function(value)
+if TRIGGER_KEY[value] and TRIGGER_KEY[value] ~= settings().trigger then
+set("trigger", TRIGGER_KEY[value])
+end
+end,
+})
+main:AddToggle({
+Label = "Giant Player (2021)",
+Default = config.giant == true,
+OnChanged = function(on) set("giant", on) end,
+})
+main:AddSlider({
+Label = "Effect Volume",
+Min = 0,
+Max = 100,
+Step = 1,
+Default = math.floor((config.volume or 1) * 100 + 0.5),
+OnChanged = function(value) set("volume", value / 100) end,
+})
+local function preview(mode)
+task.spawn(function()
+local api = load(say)
+if api and not api.Preview(mode) then
+say("Preview failed (your character must be alive)")
+end
+end)
+end
+try:AddButton({ Label = "Preview 2021", OnClick = function() preview(21) end })
+try:AddButton({ Label = "Preview 2023", OnClick = function() preview(23) end })
+try:AddButton({
+Label = "Stop Effect",
+OnClick = function()
+local api = running()
+if api then api.Stop() end
+end,
+})
+if wanted() then
+task.spawn(load, say)
+end
+end
+if K.L10N and K.L10N.zh then
+for english, chinese in {
+["Victory Effect"] = "勝利特效",
+["Champions 2021 / 2023 finisher effect."] = "2021／2023 冠軍終結特效。",
+["Enable Victory Effect"] = "啟用勝利特效",
+["Effect Version"] = "特效版本",
+["Champions 2021"] = "2021 冠軍",
+["Champions 2023"] = "2023 冠軍",
+["Play When"] = "播放時機",
+["Enemy down / team wiped count enemies only. My eliminations and enemy down close when the round ends, the others at the next round. Leaving the duel closes it."] = "「有敵人死」「敵隊全滅」只看敵人。「我擊殺」「有敵人死」回合結束就關，另外兩種播到下一回合開始；離開對戰一律關。",
+["My eliminations"] = "我擊殺時",
+["Match win"] = "整場勝利最後一殺",
+["Any enemy down"] = "有敵人死",
+["Enemy team wiped"] = "敵隊全滅（每回合）",
+["Giant Player (2021)"] = "巨人（2021）",
+["Effect Volume"] = "特效音量",
+["Preview"] = "預覽",
+["Preview 2021"] = "預覽 2021",
+["Preview 2023"] = "預覽 2023",
+["Stop Effect"] = "停止特效",
+["Downloading Victory Effect..."] = "正在下載勝利特效…",
+["Victory Effect could not load"] = "勝利特效載入失敗",
+["Preview failed (your character must be alive)"] = "預覽失敗（角色要活著）",
+} do
+K.L10N.zh[english] = K.L10N.zh[english] or chinese
+end
+end
 end)()
 K.Mark("cloud config")
 
@@ -94444,223 +94428,223 @@ local PACK_URL = "https://raw.githubusercontent.com/kylekyle10334-cmd/kk/main/sk
 local STAMPS = DIR .. "_packs/"
 local net = { packs = {}, busy = {}, told = {}, lost = {}, on = {}, old = {}, why = {} } 
 for id, hash, size in string.gmatch([[
-aeris_knife_blue 1d1a5b78cb 1189981
-aeris_knife_pink 5f84d72825 1194144
-aeris_knife_purple d7bb46fb53 1161403
-aeris_knife_red 45a063951a 1207502
-ak117_school_girl 3783a8db03 2640947
-ak47_night_redtide 5f25140859 745697
-aks74u_electro f4bc329a4e 2896842
-an94_gf 265ac1e7f5 839250
-araxys_bulldog 53a86e5c12 1062338
-araxys_melee 873b6b5403 751779
-araxys_operator 6f2a256211 1066237
-araxys_shorty 96db8f2e1a 964231
-arcane_sheriff ebfc865e59 1208547
-bandit b21fbb506f 755647
-blackthorn_blades 8d8888fcbb 2348881
-blade_of_serket_level1 d4ba7d51c0 468940
-blade_of_serket_level2 9fa89be653 562270
-blastx_knife 976d37863c 1029791
-broken_blade_of_the_ruined_king b9b98cd812 574277
-bucky f3ee198865 861017
-bulldog 6fedaaef1c 790830
-champions_2021_vandal c10148566e 1265682
-champions_2022_butterfly 1edd8cd8b9 885616
-champions_2024_blade 0eba020b4d 780593
-champions_2026_phantom 78a61c1563 2102363
-champions_fan cfc5f63bba 1708625
-champions_karambit 29c43246da 998595
-champions_phantom 2034bc3f47 921997
-classic 1de3b5f582 402341
-codm_ak47_candy 587e89f454 4262495
-codm_dlq33_holidays 4a2050f23a 997022
-codm_karambit 85ce67a7c8 1442367
-codm_krm_glorious_blaze b90890febf 807169
-codm_locus_demonic 55af8b84b2 1865572
-codm_moonstone b011099854 923450
-codm_static_hv_mythic 9adda645fd 58662315
-default_knife 477119e0ad 272766
-delta_black_hawk 3ad9d5d9de 743262
-delta_black_sea 46e3dde7a7 1712913
-delta_black_wound 38fe6a1163 4613110
-delta_chainsaw cf40d45ad8 3156781
-delta_creed 978ade01d2 2625235
-delta_dark_star 895188007e 2805866
-delta_dragon_fang 43e1eac58e 1571986
-delta_elegy 9b9a723fbc 2090189
-delta_executor_1 af9bec700c 1086883
-delta_executor_2 d0d8fbed3b 1252316
-delta_executor_3 3fa768b1c0 1358977
-delta_executor_4 47a2859bb8 1936342
-delta_first_aid_kit fbeaf4fba9 760563
-delta_injector 9739ba912a 503076
-delta_mercy 73e1294f86 1162649
-delta_polaris 8a7c38902d 4959369
-delta_red_owl 1417aaa9b0 1326652
-delta_reshaped 10fa1f00cf 4025318
-delta_shadow_edge 902804397e 1299045
-delta_star_faller 9e63907b76 1955895
-delta_tactical_dagger d5e1065417 534204
-doombringer_sheriff a571870bf3 1317942
-dual_ffar_mythic 2800582f40 2906376
-dual_static_hv_mythic 0475d8dc5d 6221649
-elderflame_dagger ab9032ba71 425460
-elderflame_operator abb9ee7b3d 1415473
-elderflame_vandal 46de7d62d4 1602248
-exo_edge f5d13226f1 1090004
-forsaken_classic_gold ec35c91a1c 1196224
-forsaken_operator_gold 1ef8c10761 1679566
-forsaken_ritual_blade da2c544583 383465
-forsaken_vandal b19a83550c 1141061
-forsaken_vandal_gold f377d52b74 1612657
-gaia_s_vengeance_vandal 91f9da2ae1 1567832
-gaia_s_wrath cdaf7d45d3 532817
-ghost 48c358b0f2 757471
-glitchpop_bulldog 99376298ca 1409208
-glitchpop_dagger b86c27e316 337964
-glitchpop_frenzy 46719ebc2d 994066
-glitchpop_vandal d482b0a8c5 973193
-grau556_dragon_fury cb9932be57 2284202
-guardian 808b44d8cc 911149
-hg40_fortress ea5809f3e2 908245
-icr1_gilded 5cc22c14a4 1437862
-icr_wisteria 19c04d8007 1589135
-infantry_ghost eef7cfd99e 677103
-infantry_guardian b08ae7eb07 764198
-infantry_spectre fdb94617c3 835603
-ion_vandal 3dd1823093 1190668
-iridian_thorn_blade b862e78ae0 597494
-joy_hammer_sniper 47614a5e88 1953132
-kar98k_misty_crown 9f72788f3e 1552698
-kilo141_anime a613e1cd2a 1633875
-knights_pact_katana c7d6d6075b 1524136
-krig6_ice_dragon db41b3012a 7684318
-krig6_ice_drake 06fc63a3c4 7383790
-kuronami_marshal f8a7e59b4e 1018067
-kuronami_no_yaiba f022c76472 1323590
-kuronami_sheriff 5671c1826f 1837554
-kuronami_spectre d2452aaba1 1030437
-kuronami_vandal 8fd0aad127 3026656
-luna_ghost 5dc45d7086 994893
-luna_knife ee4dd7abb6 448642
-luna_marshal e41149e92a 1414483
-luna_spectre 119a0897cb 1357968
-luna_vandal 26d1969764 1351276
-lw3_blue eafad1de66 1077050
-lw3_red 436b4bab53 1085019
-m16_t3 07d5dcae0e 2197837
-m4_black_royal 3bbf6f726b 1301713
-m4a1_blackgold 893b4baee6 991224
-mac10_banana 247c43fe05 708848
-marshal 57eb934a2d 989731
-miseric_rdia_knife 3e2d111af2 346804
-mystbloom_kunai be66f5e1cd 407730
-neo_frontier_sheriff 6849736c0b 1654779
-neptune_vandal b87c44ff1a 958911
-octopus_shotgun f762c29bc9 2593717
-oden_divine_smite 02b8dace5e 3944425
-oni_bucky 54370d1673 867062
-oni_claw 935046c755 451541
-oni_katana 0b92b9c069 908109
-oni_vandal_gold b522e23a70 1791793
-oni_vandal_green 078cae3a81 1640832
-oni_vandal_red 2a589b5c58 1660214
-oni_vandal_white 3f2109f663 1845152
-onimaru_kunitsuna 21cb7732cc 1115623
-operator 4c3f7ca344 905790
-origin_vandal 83528e0332 1401753
-overdrive_bucky 974a533e96 1739020
-overdrive_vandal 4af488dfff 941942
-phantom 3f9ae66b6a 823466
-phaseguard_vandal 9939f5c40b 2005422
-prelude_operator 87fee2070c 1308459
-prelude_vandal 07a5906ae1 2118023
-prime3_bulldog 3e7fb7509b 1101807
-prime3_bulldog_cyan 14b84afe3d 985957
-prime3_bulldog_orange bda7a26a91 1017858
-prime3_bulldog_yellow 4d295c6486 956416
-prime3_ghost fdc301537e 862293
-prime3_ghost_cyan a5a3866eec 854761
-prime3_ghost_orange f2af1f8fdd 839730
-prime3_ghost_yellow fd5642d3a1 796481
-prime3_knife 39344d16c2 627167
-prime3_knife_cyan e89a975273 617646
-prime3_knife_orange 3ac2b0d197 633118
-prime3_knife_yellow a4c3a6cea2 610257
-prime3_outlaw e60bb7b061 1401342
-prime3_outlaw_cyan ea15fe6846 1410976
-prime3_outlaw_orange 008cc2efb1 1435710
-prime3_outlaw_yellow 6ede367ced 1434725
-prime3_warden fc4d2a4443 1303424
-prime3_warden_cyan e1857105ef 1223856
-prime3_warden_orange 2896b68e7f 1239606
-prime3_warden_yellow 6f2d5e5d5d 1147093
-prime_2_0_karambit f625630a6b 305198
-prime_axe 5946976039 349180
-prime_bucky c92a7bbddb 675121
-prime_classic e6c23704c2 735708
-prime_kunai e0ef13ecab 923744
-prime_spectre 7d06b7dc32 1011257
-prime_vandal 96f3a67049 1255803
-primordium_vandal 7da984345a 1395080
-primordium_vandal_cobalt b078c375f9 1386479
-primordium_vandal_gold 61a2a96ed3 1350392
-primordium_vandal_venom 8a51d1903e 1410389
-prism_knife 6d8d93b11a 355076
-protocol_sheriff 42203648a3 697689
-radiant_crisis_bat db933116af 407004
-radiant_crisis_bucky 6c44e044e6 975233
-radiant_crisis_bucky_001 a2701a465c 963316
-reaver_ghost 85d7610edb 593223
-reaver_guardian 355920f964 889096
-reaver_karambit d47712ad2c 376740
-reaver_knife eb79655745 328798
-reaver_phantom a55e6e6981 721579
-reaver_vandal 8c5c6f7d52 3406254
-recon_balisong 7bbdf90630 499048
-recon_phantom b4b3e948fb 1871248
-recon_phantom_blue f468966631 1789606
-recon_phantom_green 37d57796ea 1778078
-recon_phantom_red 83eb6d3b32 1816655
-reverie_classic 2f8894634b 488038
-reverie_knife bb70a8ecba 329812
-reverie_marshal 2ed048116b 1293967
-reverie_phantom 6d2a1dee37 1321480
-rgx_11z_pro_blade 6dfc21887f 590185
-rgx_11z_pro_firefly 0414ad1c64 901681
-rgx_karambit d6ad0f84e6 644555
-rgx_stinger 8853bba677 1157939
-rgx_vandal_blue 1aac730e0c 1391179
-rgx_vandal_green 3a916900fe 1459745
-rgx_vandal_red 920e1b092c 1423750
-rgx_vandal_yellow f11a2cbf98 1447511
-rogue_bandit 379acaa2c7 967805
-rogue_vandal a72f3f205d 2377714
-sheriff 4521f000c5 577656
-singularity_butterfly 8e8c922533 879175
-singularity_sheriff e8c211453b 585853
-smite_knife 3ad12edfe8 446826
-sol_vandal e07e169b87 1466965
-solarstride_guardian d2d699d804 1751212
-solarstride_knife 49593e4918 1763121
-solarstride_vandal 70e0ee0ed4 1685142
-soulstrife_scythe 9a6b8a765f 398138
-sovereign_sword 54c2d45aa8 339954
-spectre c5985c831d 922818
-sylph_blessing_smg 4a80141f4a 7163223
-tang_sword 35d0432c00 622924
-turbo_shotgun 813019314e 2944416
-vandal 803f4aa4ae 894685
-vct_2026_sigil 3d575a41da 668368
-velocity_karambit 255e39ee05 374366
-venturi_knife 64d4672874 331296
-venturi_knife_xeno 9631bb6929 348142
-venturi_vandal 2c29303f8c 1398936
-void_holy_sword 86de1ebc2a 2863351
-wasteland_sheriff 07c9c0afb4 1877075
-xenohunter_knife 0cc977a127 480581
-yoru_s_stylish_butterfly_comb 96e002dc64 531437
+aeris_knife_blue d1e35f40d6 1794654
+aeris_knife_pink df32c716f4 1798818
+aeris_knife_purple 8b2f0088f9 1766088
+aeris_knife_red d37fb2cd8e 1812170
+ak117_school_girl 2ee1f3dbb1 2641060
+ak47_night_redtide 292cf9a12e 745858
+aks74u_electro 14893300cb 2896902
+an94_gf 3103d45da8 839323
+araxys_bulldog 72a296cd48 1062479
+araxys_melee 295bcc16ca 751984
+araxys_operator e56633af1b 1119873
+araxys_shorty a630f2218f 964517
+arcane_sheriff 8e6fc86324 1202857
+bandit b93e6733b5 755821
+blackthorn_blades 7315136049 2472934
+blade_of_serket_level1 48c01a1a29 468569
+blade_of_serket_level2 4567bac21a 824951
+blastx_knife 2f29f4f03a 981053
+broken_blade_of_the_ruined_king c8fc54fbb0 574593
+bucky 44d1b73401 860852
+bulldog c6d5973174 790997
+champions_2021_vandal 286beef3ac 1266113
+champions_2022_butterfly fd3a536181 1125467
+champions_2024_blade 64df82ca84 771197
+champions_2026_phantom 294c1a162e 2165536
+champions_fan 1079fda577 1712403
+champions_karambit 3512f5f3a8 1204850
+champions_phantom 8bcb951771 922164
+classic 166df27290 402458
+codm_ak47_candy 0a40ae6030 4262589
+codm_dlq33_holidays 5dbb081ed3 997020
+codm_karambit 8c61703294 1990098
+codm_krm_glorious_blaze 9e46764d8e 807199
+codm_locus_demonic f1de7bde43 1865570
+codm_moonstone 38e025b766 1007091
+codm_static_hv_mythic 2c9cdd7c2f 58662292
+default_knife 1f4fe9561e 272913
+delta_black_hawk 7666de82c4 743265
+delta_black_sea 0982cedef5 1713040
+delta_black_wound de91a8b6e5 4613091
+delta_chainsaw 70d03a56b5 3156991
+delta_creed 492c7cd21a 3012790
+delta_dark_star 987b9d791f 2806617
+delta_dragon_fang e16e950732 1639513
+delta_elegy 161003409e 2254003
+delta_executor_1 73bff995d1 1086990
+delta_executor_2 b361abaa48 1252457
+delta_executor_3 a54d88334b 1359098
+delta_executor_4 1afcaa1500 1936482
+delta_first_aid_kit e4cd8487ce 760572
+delta_injector c5ed72074f 503380
+delta_mercy 09149562f5 1267705
+delta_polaris 1151e44603 5179446
+delta_red_owl 3faae32ca6 1326844
+delta_reshaped 02a759b664 4471509
+delta_shadow_edge b6ea2d6e42 1387823
+delta_star_faller 6c766f4c30 2282779
+delta_tactical_dagger 3bf359164b 601439
+doombringer_sheriff 16daaaddba 1318252
+dual_ffar_mythic d2dd8ce6d5 2906371
+dual_static_hv_mythic c81423a6ec 6221642
+elderflame_dagger 3cecbff704 493339
+elderflame_operator f0a8ba694e 1415647
+elderflame_vandal 1d019f131d 1602632
+exo_edge dd656281a5 1090081
+forsaken_classic_gold d53969164b 1196362
+forsaken_operator_gold 4c226bd246 1679461
+forsaken_ritual_blade daebb5ae31 384049
+forsaken_vandal f6dafa0f05 1141385
+forsaken_vandal_gold 73141c273a 1613028
+gaia_s_vengeance_vandal 0363be558f 1568182
+gaia_s_wrath 10c9f18bac 532623
+ghost 83e79a90d8 757536
+glitchpop_bulldog 4e2f1bf32b 1409224
+glitchpop_dagger ceff606d03 342712
+glitchpop_frenzy ae39567036 994208
+glitchpop_vandal e7c136de9f 973264
+grau556_dragon_fury ad86775e4b 2284201
+guardian 058a03e8d3 911530
+hg40_fortress 202f5b7901 908331
+icr1_gilded 5b73c47ac9 1437888
+icr_wisteria 292304c5a1 1589157
+infantry_ghost 100f25f556 677168
+infantry_guardian f5f78c4376 764652
+infantry_spectre af965720e6 835706
+ion_vandal 787c33c0a3 2215641
+iridian_thorn_blade 0ac4f25e19 597122
+joy_hammer_sniper 3d283e4e1c 1953221
+kar98k_misty_crown 2d5d7957f0 1552701
+kilo141_anime a526eb3d46 1634033
+knights_pact_katana 8ba9c0149b 1524150
+krig6_ice_dragon 873f2cbb15 7684352
+krig6_ice_drake 0f968fc4c9 7383775
+kuronami_marshal c40609bcc7 1018726
+kuronami_no_yaiba a3121169a3 1394015
+kuronami_sheriff db05e20c64 1837567
+kuronami_spectre e188e16552 1030578
+kuronami_vandal c22dadba7f 3026875
+luna_ghost a9ae13ad49 994958
+luna_knife 7c25b61697 502801
+luna_marshal 20d0382018 1415097
+luna_spectre 1abe27db95 1357953
+luna_vandal 161cb38362 1351597
+lw3_blue 2477ca8108 1077061
+lw3_red 63654c0d18 1085030
+m16_t3 444eb8a0c8 2197975
+m4_black_royal f5318274d9 1301785
+m4a1_blackgold 6195547eb2 991358
+mac10_banana 926368526d 708668
+marshal dd0dca011e 990345
+miseric_rdia_knife e4149d5dc1 398738
+mystbloom_kunai 3ad792e2b3 409524
+neo_frontier_sheriff a60313cace 2433766
+neptune_vandal 414ad63fef 959027
+octopus_shotgun 2b02bfed59 2593829
+oden_divine_smite 792eacff78 3944407
+oni_bucky 2be3b245d2 867281
+oni_claw 93f1876fc6 452219
+oni_katana 77662503aa 907908
+oni_vandal_gold 83cd82743a 1791909
+oni_vandal_green be1bb82c39 1640948
+oni_vandal_red 95504c3523 1660330
+oni_vandal_white 894dbdee78 1845268
+onimaru_kunitsuna ba210dea0b 1116079
+operator 25e14b7682 905669
+origin_vandal 5da88f0d6b 1401992
+overdrive_bucky 0092f700ca 1739202
+overdrive_vandal ee6a332c7c 941904
+phantom b42d769041 823633
+phaseguard_vandal fb03a4529d 2005476
+prelude_operator 6bcdd5ecc2 1308485
+prelude_vandal 57d37dda53 2118138
+prime3_bulldog bc59f9679b 1102020
+prime3_bulldog_cyan ecb4720d7e 986170
+prime3_bulldog_orange f9fc5df3a0 1018071
+prime3_bulldog_yellow ff9b2d955c 956629
+prime3_ghost 39bca96fbc 862476
+prime3_ghost_cyan b4c0292cd1 854944
+prime3_ghost_orange 7beba5cbe0 839913
+prime3_ghost_yellow 4f765276a1 796664
+prime3_knife cf492e09f1 682116
+prime3_knife_cyan c4351ba3db 672611
+prime3_knife_orange c8a82feb2b 688088
+prime3_knife_yellow b0d2a6390c 665232
+prime3_outlaw c9251093a2 1401704
+prime3_outlaw_cyan 33b4ae50ae 1411338
+prime3_outlaw_orange 7bb56884d3 1436072
+prime3_outlaw_yellow 58f5a01fba 1435087
+prime3_warden 51cdbd04c0 1303612
+prime3_warden_cyan c090a918c5 1224044
+prime3_warden_orange 7ac1fde7da 1239794
+prime3_warden_yellow a9f4846e0c 1147281
+prime_2_0_karambit 35ba076485 318691
+prime_axe 783faf8cfa 348986
+prime_bucky e61c85e416 675147
+prime_classic 17034e2719 735725
+prime_kunai 95e4808f31 1008412
+prime_spectre 9c0d1dc63e 1011226
+prime_vandal e6be6e1d10 1256123
+primordium_vandal da647b0a0d 1395451
+primordium_vandal_cobalt ee9042cd92 1386850
+primordium_vandal_gold c80792b322 1350763
+primordium_vandal_venom 16377d3041 1410760
+prism_knife 25f1e36dad 401686
+protocol_sheriff ca31e029b8 695691
+radiant_crisis_bat 3f316a2bd5 406810
+radiant_crisis_bucky 96d965e5c7 975472
+radiant_crisis_bucky_001 a86a3619f7 963553
+reaver_ghost 7a95287b8a 593241
+reaver_guardian f09825ad80 889056
+reaver_karambit e3c73644ce 436023
+reaver_knife cb25e7ef4b 329382
+reaver_phantom b8610698b3 721767
+reaver_vandal 7abab63bd1 3406415
+recon_balisong 4b37f54256 542676
+recon_phantom 721431e897 1871428
+recon_phantom_blue 5b301e0596 1789786
+recon_phantom_green d801ede74a 1778258
+recon_phantom_red 08432593d7 1816835
+reverie_classic 0ca55cdeec 488155
+reverie_knife 61862a1d13 329611
+reverie_marshal 442433eb82 1294581
+reverie_phantom fe47f5b728 1321647
+rgx_11z_pro_blade 2884801ea1 590278
+rgx_11z_pro_firefly 30b65c74c8 1071823
+rgx_karambit b1f289e4f0 918928
+rgx_stinger 00f3d82dd0 1158233
+rgx_vandal_blue 7146bd50a6 1391200
+rgx_vandal_green f61b6de59e 1459766
+rgx_vandal_red 698e13fc8a 1423771
+rgx_vandal_yellow ba1a75739d 1447532
+rogue_bandit 0e58063ea2 968016
+rogue_vandal 71a7b3e14e 2377756
+sheriff 40234574a5 577768
+singularity_butterfly eee93730f0 878927
+singularity_sheriff d4e616ab4e 585908
+smite_knife 3f278a68da 493436
+sol_vandal 1dc787b2a5 1467081
+solarstride_guardian 26d9b09e8b 1751688
+solarstride_knife f085194586 1762821
+solarstride_vandal 74da97ffb0 1685362
+soulstrife_scythe f879fb3218 397944
+sovereign_sword f92ce609e8 339753
+spectre 2cd1377ad3 922803
+sylph_blessing_smg 715591e64b 7163310
+tang_sword 5df666ceb1 622927
+turbo_shotgun 889d8e3bb5 2944417
+vandal ac29cd59c4 895006
+vct_2026_sigil 2403d6905b 806038
+velocity_karambit 738ab873b7 477399
+venturi_knife 35c1468c27 331386
+venturi_knife_xeno 30e62edef5 374467
+venturi_vandal a8646b53a6 1399259
+void_holy_sword beb265f37e 2863813
+wasteland_sheriff 2ffb77e94c 1877361
+xenohunter_knife 203d44bb1e 518598
+yoru_s_stylish_butterfly_comb 0111e4e161 579278
 _hands_clay ce90102fe2 548703
 _hands_clove 2b42d754c9 558041
 _hands_default a1491cb8b9 529707
@@ -94689,7 +94673,7 @@ _kill_recon 64db16b7a1 268370
 _kill_singularity 7822e05449 307235
 _kill_solarstride fc8b9930d1 291939
 _kill_xenohunter a7cfcecb21 198367
-_base 2415dc48ee 1092609
+_base 500739875d 1092888
 ]], "(%S+) (%S+) (%d+)") do
 net.packs[id] = { hash = hash, size = tonumber(size) }
 end
@@ -95076,46 +95060,68 @@ if short and not need("_base", "_kill/kill.json") then net.lost._base = true end
 end
 
 local CHARMS = [=[
-aeris_knife_blue=R_Body_B_J|-.0092,.4694,-.0041,.0124,-.9936,-.1125,.7961,.0778,-.6002,.6051,-.0821,.7919
-aeris_knife_pink=R_Body_B_J|-.0092,.4694,-.0041,.0124,-.9936,-.1125,.7961,.0778,-.6002,.6051,-.0821,.7919
-aeris_knife_purple=R_Body_B_J|-.0092,.4694,-.0041,.0124,-.9936,-.1125,.7961,.0778,-.6002,.6051,-.0821,.7919
-aeris_knife_red=R_Body_B_J|-.0092,.4694,-.0041,.0124,-.9936,-.1125,.7961,.0778,-.6002,.6051,-.0821,.7919
+aeris_knife_blue=R_Body_B_J|-.0378,-.3076,.013,.0124,-.9936,-.1125,.7961,.0778,-.6002,.6051,-.0821,.7919
+aeris_knife_pink=R_Body_B_J|-.0378,-.3076,.013,.0124,-.9936,-.1125,.7961,.0778,-.6002,.6051,-.0821,.7919
+aeris_knife_purple=R_Body_B_J|-.0378,-.3076,.013,.0124,-.9936,-.1125,.7961,.0778,-.6002,.6051,-.0821,.7919
+aeris_knife_red=R_Body_B_J|-.0378,-.3076,.013,.0124,-.9936,-.1125,.7961,.0778,-.6002,.6051,-.0821,.7919
 ak117_school_girl=tag_weapon|-.0945,.1476,-.0195,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
 ak47_night_redtide=v_weapon.ak47_parent|-.0927,.1328,-.3843,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
 aks74u_electro=tag_sling|-.0662,.3528,-.9,-.9971,-.0005,-.0755,.0015,.9997,-.0254,.0755,-.0254,-.9968
 an94_gf=tag_weapon|-.0855,.0903,.0136,-.9996,-.0234,-.0148,-.0232,.9997,-.0123,.0151,-.0119,-.9998
 araxys_bulldog=Root2|-.06,-.0809,.1491,-.9987,-.0199,-.0469,-.0193,.9997,-.0121,.0472,-.0112,-.9988
-araxys_melee=Root2|.0133,.074,.2779,.215,.8633,.4565,-.748,.4461,-.4913,-.6279,-.2358,.7417
+araxys_melee=Root2|.0117,-.5446,.4386,.215,.8633,.4565,-.748,.4461,-.4913,-.6279,-.2358,.7417
 araxys_operator=Root2|-.0749,.1425,-.2869,-.9998,-0,-.0174,0,1,-.0014,.0174,-.0014,-.9998
 araxys_shorty=Root2|-.0858,.0826,-.4339,-.9994,.0156,.0299,.0164,.9995,.0275,-.0294,.028,-.9992
 arcane_sheriff=Mag_Holder|-.116,-.025,-.0211,-.9965,-.0337,.0759,-.0411,.9943,-.0984,-.0721,-.1012,-.9922
 bandit=Root2|-.0729,.1176,-.8386,-.9964,.0446,-.0722,.0401,.9972,.0629,.0748,.0598,-.9954
 blackthorn_blades=r_blade|.0303,.6842,-.053,-.3588,-.7064,.6101,-.1692,-.5936,-.7868,.918,-.3855,.0935
 blade_of_serket_level1=Root2|-.0079,-.1055,.4435,.271,.9339,.2332,-.2981,.3118,-.9022,-.9153,.175,.3629
-blade_of_serket_level2=Root2|-.0071,-.1011,.4428,.2911,.928,.2324,-.2938,.3179,-.9014,-.9105,.1941,.3652
+blade_of_serket_level2=Root2|-.0544,-.1266,.4382,.2911,.928,.2324,-.2938,.3179,-.9014,-.9105,.1941,.3652
 blastx_knife=WeaponADS|.1137,-.0169,-.2177,-.6146,-.3784,.6921,.0493,-.8941,-.4451,.7873,-.2394,.5682
 broken_blade_of_the_ruined_king=Root2|-.056,-.6199,-.3768,.4418,-.8968,.0231,-.0476,-.0491,-.9977,.8958,.4397,-.0644
 bucky=Root2|-.1277,.1596,-.0417,-.9976,.0465,-.0505,.0464,.9989,.0042,.0506,.0018,-.9987
 bulldog=Root2|-.0893,.1549,-.5249,-.9987,-.0199,-.0469,-.0193,.9997,-.0121,.0472,-.0112,-.9988
 champions_2021_vandal=Root|-.0737,.1515,-.423,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
-champions_2022_butterfly=def_r_handle|.1061,-.0703,.1356,.0726,.5262,.8473,-.9583,-.1985,.2054,.2763,-.8269,.4899
-champions_2024_blade=Root|-.1755,-.0175,.212,1,-0,-0,0,1,-0,0,0,1
+champions_2022_butterfly=def_r_handle|.219,-.2099,.3203,.0726,.5262,.8473,-.9583,-.1985,.2054,.2763,-.8269,.4899
+champions_2024_blade=Root|-.1742,-.0472,.1822,1,-0,-0,0,1,-0,0,0,1
 champions_2026_phantom=Root|-.0593,.0737,-.5266,-.9983,.0381,-.0443,.0384,.9992,-.0052,.044,-.0069,-.999
 champions_fan=joint1_jnt|-.0478,-.1307,.0124,.1684,.8436,.5099,.9736,-.0615,-.2198,-.154,.5335,-.8317
-champions_karambit=Root|.0457,.4428,.0221,-.7593,-.379,.529,-.0442,-.7811,-.6229,.6493,-.4963,.5763
+champions_karambit=Root|.0631,.5898,.1789,-.7593,-.379,.529,-.0442,-.7811,-.6229,.6493,-.4963,.5763
 champions_phantom=Root2|-.0905,-.0507,-.4906,-.9983,.0381,-.0441,.0384,.9992,-.0053,.0439,-.007,-.999
 classic=Root2|-.0604,.0965,-.7783,-.9973,.028,-.068,.0232,.9973,.0699,.0697,.0681,-.9952
 codm_ak47_candy=v_weapon.ak47_parent|-.1404,.2265,-.1073,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
 codm_dlq33_holidays=tag_weapon|-.1818,-.1681,.5578,-1,-0,-0,-0,1,0,0,-0,-1
-codm_karambit=Root2|.0301,.3619,-.0478,-.7593,-.3789,.5291,-.0443,-.7811,-.6229,.6492,-.4964,.5763
+codm_karambit=Root2|.0219,.5069,.1002,-.7593,-.3789,.5291,-.0443,-.7811,-.6229,.6492,-.4964,.5763
 codm_krm_glorious_blaze=Root|-.0826,.1128,.2457,-.9987,.0082,-.0506,.0081,1,.0022,.0506,.0018,-.9987
 codm_locus_demonic=tag_weapon|-.1169,-.0824,.3853,-1,-0,-0,-0,1,0,0,-0,-1
-codm_moonstone=Root2|-.002,-.5069,.0575,.0123,-.9834,-.181,.7961,.1192,-.5933,.6051,-.1368,.7844
+codm_moonstone=Root2|-.001,-.5419,.2899,.0123,-.9834,-.181,.7961,.1192,-.5933,.6051,-.1368,.7844
+codm_static_hv_mythic=Weaall|-.2216,.0674,.5803,.0517,-.0128,.9986,.9985,-.0161,-.0519,.0167,.9998,.012
 default_knife=WeaponADS|.1392,-.0066,-.2098,-.6146,-.3784,.6921,.0493,-.8941,-.4451,.7873,-.2394,.5682
+delta_black_hawk=S_root|-.0475,-.2828,-.0537,.3719,.7418,.5581,.7114,-.614,.342,.5963,.2699,-.756
+delta_black_sea=S_root|.0503,-.5626,-.0492,-.9784,-.2037,-.0336,.1995,-.9747,.1011,-.0533,.0922,.9943
+delta_black_wound=Bone001|.0102,-.6697,.2747,.3632,-.7998,-.4779,.366,.5942,-.7162,.8568,.0852,.5086
+delta_chainsaw=S_root|-.1792,.8316,1.0065,-.9721,-.1773,.1532,-.0679,.8389,.54,-.2243,.5145,-.8276
+delta_creed=S_root|.0556,.4575,.0064,.3139,-.8324,.4567,.3111,.5446,.7788,-.897,-.1024,.4299
+delta_dark_star=S_root|.0097,-1.2373,.0865,-.0002,.7399,.6727,-.9665,-.1729,.1899,.2568,-.6501,.7152
+delta_dragon_fang=S_root|-.04,-.2528,.1085,.8552,.1908,-.482,.2393,.6795,.6935,.4598,-.7084,.5355
+delta_elegy=Bone001|.0201,-.2084,.2303,-.1375,-.9473,-.2892,.7398,-.2924,.606,-.6586,-.1307,.741
+delta_executor_1=S_root|.0086,.4925,-.0083,-.1254,-.8187,-.5604,-.9921,.1018,.0733,-.0029,.5652,-.825
+delta_executor_2=S_root|.0086,.4925,-.0083,-.1254,-.8187,-.5604,-.9921,.1018,.0733,-.0029,.5652,-.825
+delta_executor_3=S_root|.0086,.4925,-.0083,-.1254,-.8187,-.5604,-.9921,.1018,.0733,-.0029,.5652,-.825
+delta_executor_4=S_root|.0159,.4903,-.0032,-.1254,-.8187,-.5604,-.9921,.1018,.0733,-.0029,.5652,-.825
+delta_first_aid_kit=Root|.1225,-.7745,.2461,.0796,.844,-.5303,-.9961,.0469,-.0749,-.0384,.5342,.8445
+delta_injector=Bone002|.0228,.0614,-.0278,-.9032,-.1589,-.3988,-.1883,.9815,.0352,.3858,.1069,-.9164
+delta_mercy=S_root|-.0865,-.1846,-.1685,.4214,.8013,.4247,.8714,-.4875,.0551,.2512,.3469,-.9036
+delta_polaris=S_root|-.0223,-.2434,-.1013,.3362,.6865,.6448,.8412,-.5267,.1221,.4234,.5013,-.7546
+delta_red_owl=S_root|.0118,-.732,-.0486,.216,.8865,.4091,-.9626,.2634,-.0626,-.1632,-.3803,.9103
+delta_reshaped=Bone001|.0291,-.3439,.1593,-.3922,-.8076,-.4404,.8872,-.4586,.051,-.2431,-.3707,.8964
+delta_shadow_edge=Bone002|-.0413,.3963,-.0548,.2163,.8,.5596,.9269,-.3483,.1398,.3068,.4885,-.8169
+delta_star_faller=Bone001|.0363,-.414,.1335,-.3013,-.7254,-.6189,.8221,-.5264,.2167,-.483,-.4436,.755
+delta_tactical_dagger=S_root|.003,.3742,.0732,.2221,.8601,.4592,-.8835,-.0216,.4679,.4124,-.5096,.7551
 doombringer_sheriff=Root1|-.1091,.1949,-.1515,-.9974,-.053,.0483,-.0568,.995,-.082,-.0437,-.0846,-.9955
 dual_ffar_mythic=bone_67|-.0732,.5895,.0709,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
 dual_static_hv_mythic=ump45-root001|-.1361,.4302,-.0029,-.8258,.5489,.1295,.5457,.8356,-.0621,-.1423,.0194,-.9896
-elderflame_dagger=Root2|.0319,-.409,-.1192,.0123,-.9834,-.181,.7961,.1192,-.5933,.6051,-.1368,.7844
+elderflame_dagger=Root2|.0165,-.5484,.0952,.0123,-.9834,-.181,.7961,.1192,-.5933,.6051,-.1368,.7844
 elderflame_operator=Root2|-.0758,.0867,-.5601,-.9998,-0,-.0174,0,1,-.0014,.0174,-.0014,-.9998
 elderflame_vandal=Root2|-.1432,.1834,-.2449,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
 exo_edge=sword_holo_illuminated|-.0303,.4417,-.2227,-.2768,.8606,.4274,.414,-.2946,.8613,.8672,.4154,-.2747
@@ -95153,7 +95159,7 @@ kuronami_sheriff=mag_holder|.0895,-.0179,-.0303,.9965,.0337,-.0759,-.0411,.9943,
 kuronami_spectre=Root2|-.0072,-.212,-.0281,-.9966,-.002,-.082,.001,.9994,-.0359,.082,-.0359,-.996
 kuronami_vandal=Root2|-.0671,.1545,-.2857,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
 luna_ghost=Root2|-.0562,.0645,-.6976,-.9964,.0446,-.0722,.0401,.9972,.0629,.0748,.0598,-.9954
-luna_knife=Root2|-.0116,-.492,.2512,.0123,-.9834,-.181,.7961,.1192,-.5933,.6051,-.1368,.7844
+luna_knife=Root2|-.0087,-.5802,-.0497,.0123,-.9834,-.181,.7961,.1192,-.5933,.6051,-.1368,.7844
 luna_marshal=Root2|-.08,.1604,-.5532,-.9997,-.0007,-.024,-.0007,1,-.0005,.024,-.0005,-.9997
 luna_spectre=Root2|-.0911,-.0153,-.5179,-.9966,-.002,-.082,.001,.9994,-.0359,.082,-.0359,-.996
 luna_vandal=Root2|-.0695,.1313,-.3216,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
@@ -95164,12 +95170,12 @@ m4_black_royal=Point002|-.0887,-.079,.1199,-.9993,.0343,-.012,.0343,.9994,-.0019
 m4a1_blackgold=tag_weapon|-.0805,-.1318,-.2658,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
 mac10_banana=tag_weapon|-.0831,.0722,.1304,-.9992,.0396,-.011,.0398,.9991,-.0114,.0105,-.0118,-.9999
 marshal=Root2|-.08,.1604,-.5532,-.9997,-.0007,-.024,-.0007,1,-.0005,.024,-.0005,-.9997
-miseric_rdia_knife=Root2|-.0037,.176,.168,.215,.8633,.4565,-.748,.4461,-.4913,-.6279,-.2358,.7417
+miseric_rdia_knife=Root2|-.0123,.1589,.1341,.215,.8633,.4565,-.748,.4461,-.4913,-.6279,-.2358,.7417
 mystbloom_kunai=Root2|.0308,.2136,.1241,-.0493,.8941,.4451,-.7873,.2394,-.5682,-.6146,-.3784,.6921
 neo_frontier_sheriff=Mag_Holder|-.0911,.0062,.0469,-.9974,-.053,.0483,-.0568,.995,-.082,-.0437,-.0846,-.9955
 neptune_vandal=Root2|-.0919,.0232,-.4654,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
 octopus_shotgun=tag_weapon|-.0533,.2583,.4939,-.9987,.0082,-.0506,.0081,1,.0022,.0506,.0018,-.9987
-oden_divine_smite=tag_weapon|-.1804,-.1881,-.0109,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
+oden_divine_smite=tag_weapon|-.108,-.0323,.082,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
 oni_bucky=weapon_bone|-.0898,.142,-.3119,-.9987,.0082,-.0506,.0081,1,.0022,.0506,.0018,-.9987
 oni_claw=weapon_bone|-.0777,.2798,-.174,.2866,.7644,.5775,-.6616,-.278,.6964,.6929,-.5817,.4261
 oni_katana=weapon_bone|-.0555,-.1148,-.032,-.8565,.4032,-.3222,.4999,.4924,-.7125,-.1286,-.7713,-.6233
@@ -95194,10 +95200,10 @@ prime3_ghost=Root|-.0699,.0707,-.6277,-.9964,.0445,-.0722,.0399,.9972,.0629,.074
 prime3_ghost_cyan=Root|-.0698,.072,-.634,-.9964,.0445,-.0722,.0399,.9972,.0629,.0748,.0598,-.9954
 prime3_ghost_orange=Root|-.0699,.0707,-.6277,-.9964,.0445,-.0722,.0399,.9972,.0629,.0748,.0598,-.9954
 prime3_ghost_yellow=Root|-.0699,.0707,-.6277,-.9964,.0445,-.0722,.0399,.9972,.0629,.0748,.0598,-.9954
-prime3_knife=Ro_jiont_B|.0238,.2932,-.0189,.2497,.7666,.5916,-.9416,.3348,-.0365,-.2261,-.5479,.8054
-prime3_knife_cyan=Ro_jiont_B|.0238,.2932,-.0189,.2497,.7666,.5916,-.9416,.3348,-.0365,-.2261,-.5479,.8054
-prime3_knife_orange=Ro_jiont_B|.0238,.2932,-.0189,.2497,.7666,.5916,-.9416,.3348,-.0365,-.2261,-.5479,.8054
-prime3_knife_yellow=Ro_jiont_B|.0238,.2932,-.0189,.2497,.7666,.5916,-.9416,.3348,-.0365,-.2261,-.5479,.8054
+prime3_knife=Ro_jiont_B|.0383,.0868,-.1304,.2497,.7666,.5916,-.9416,.3348,-.0365,-.2261,-.5479,.8054
+prime3_knife_cyan=Ro_jiont_B|.0383,.0868,-.1304,.2497,.7666,.5916,-.9416,.3348,-.0365,-.2261,-.5479,.8054
+prime3_knife_orange=Ro_jiont_B|.0383,.0868,-.1304,.2497,.7666,.5916,-.9416,.3348,-.0365,-.2261,-.5479,.8054
+prime3_knife_yellow=Ro_jiont_B|.0383,.0868,-.1304,.2497,.7666,.5916,-.9416,.3348,-.0365,-.2261,-.5479,.8054
 prime3_outlaw=Root|-.0681,.1476,-.3221,-.9997,.0248,.0047,.0247,.9995,-.0219,-.0053,-.0217,-.9997
 prime3_outlaw_cyan=Root|-.0675,.1419,-.3522,-.9997,.0248,.0047,.0247,.9995,-.0219,-.0053,-.0217,-.9997
 prime3_outlaw_orange=Root|-.0675,.1419,-.3522,-.9997,.0248,.0047,.0247,.9995,-.0219,-.0053,-.0217,-.9997
@@ -95206,29 +95212,29 @@ prime3_warden=Root|-.0857,.2711,-.4255,-.999,-.0232,-.037,-.0228,.9997,-.0122,.0
 prime3_warden_cyan=Root|-.0752,-.0205,-.5657,-.999,-.0232,-.037,-.0228,.9997,-.0122,.0373,-.0114,-.9992
 prime3_warden_orange=Root|-.0857,.2711,-.4255,-.999,-.0232,-.037,-.0228,.9997,-.0122,.0373,-.0114,-.9992
 prime3_warden_yellow=Root|-.0857,.2711,-.4255,-.999,-.0232,-.037,-.0228,.9997,-.0122,.0373,-.0114,-.9992
-prime_2_0_karambit=Root2|-.0242,-.3719,.0129,.2623,-.9368,-.2316,.965,.2554,.0599,.0031,-.2392,.971
+prime_2_0_karambit=Root2|-.0003,-.5217,.1295,.2623,-.9368,-.2316,.965,.2554,.0599,.0031,-.2392,.971
 prime_axe=weapon_bone|.0869,-.4173,.018,.8551,-.4188,.3057,.5165,.7394,-.4319,-.0451,.5272,.8485
 prime_bucky=Root|-.088,.1787,-.0943,-.9987,.0082,-.0506,.0081,1,.0022,.0506,.0018,-.9987
 prime_classic=Root|-.0926,.1385,-.5531,-.9973,.028,-.068,.0232,.9973,.0699,.0697,.0681,-.9952
-prime_kunai=Kunai_WP_Ro_jiont_B|-.0847,-.0074,.077,1,-0,-0,0,1,-0,0,0,1
+prime_kunai=Kunai_WP_Ro_jiont_B|-.1427,.0199,.0931,1,-0,-0,0,1,-0,0,0,1
 prime_spectre=Root|-.0934,.2896,.0435,-.9966,-.0021,-.082,.0009,.9993,-.0361,.082,-.036,-.996
 prime_vandal=Root2|-.0993,.0807,-.6355,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
 primordium_vandal=Root|-.0733,-.0228,-.5405,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
 primordium_vandal_cobalt=Root|-.0733,-.0228,-.5405,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
 primordium_vandal_gold=Root|-.0726,-.0238,-.5391,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
 primordium_vandal_venom=Root|-.0726,-.0238,-.5391,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
-prism_knife=v_weapon.knife|-.3645,.1525,.0172,.8609,.2128,.4621,-.2733,.9596,.0672,-.4291,-.1842,.8843
+prism_knife=v_weapon.knife|-.3252,.0379,.1091,.8609,.2128,.4621,-.2733,.9596,.0672,-.4291,-.1842,.8843
 protocol_sheriff=Mag_Holder|-.1144,-.0317,-.0449,-.9967,-.0307,.0756,-.0381,.9944,-.0986,-.0722,-.1012,-.9922
 radiant_crisis_bat=weapon_bone|.0416,.037,.1097,-.2766,.6956,.663,.7205,.6067,-.3359,-.6359,.3848,-.669
 radiant_crisis_bucky=j_pump|-.0927,-.0001,.5002,-.9987,.0082,-.0506,.0081,1,.0022,.0506,.0018,-.9987
 radiant_crisis_bucky_001=j_pump|-.0928,.0027,.5022,-.9987,.0082,-.0506,.0081,1,.0022,.0506,.0018,-.9987
 reaver_ghost=Root2|-.0773,.2008,-1.0383,-.9965,.0444,-.0702,.04,.9972,.0629,.0728,.0598,-.9955
 reaver_guardian=Root|-.0915,.1435,-.2559,-.9996,-.0234,-.0148,-.0232,.9997,-.0123,.0151,-.0119,-.9998
-reaver_karambit=Root2|.0247,.4648,.0453,-.7593,-.3789,.5291,-.0443,-.7811,-.6229,.6492,-.4964,.5763
+reaver_karambit=Root2|.0262,.6524,.1927,-.7593,-.3789,.5291,-.0443,-.7811,-.6229,.6492,-.4964,.5763
 reaver_knife=WeaponADS|-.1246,.0222,.4081,.6051,-.1368,.7844,-.0123,.9834,.181,-.7961,-.1192,.5933
 reaver_phantom=Root2|-.0734,.0771,-.5252,-.9983,.0381,-.0441,.0384,.9992,-.0053,.0439,-.007,-.999
 reaver_vandal=weapon_bone|-.0792,.1316,-.1453,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,-.0023,-.9999
-recon_balisong=Handle_R|.0056,-.1832,.0478,-.0493,.8941,.4451,-.7873,.2394,-.5682,-.6146,-.3784,.6921
+recon_balisong=Handle_R|.0024,-.4365,.0489,-.0493,.8941,.4451,-.7873,.2394,-.5682,-.6146,-.3784,.6921
 recon_phantom=Root|-.0721,-.0296,-.5604,-.9983,.0381,-.0443,.0384,.9992,-.0052,.044,-.0069,-.999
 recon_phantom_blue=Root|-.0706,-.05,-.5545,-.9983,.0381,-.0443,.0384,.9992,-.0052,.044,-.0069,-.999
 recon_phantom_green=Root|-.0728,-.0303,-.5635,-.9983,.0381,-.0443,.0384,.9992,-.0052,.044,-.0069,-.999
@@ -95238,8 +95244,8 @@ reverie_knife=Root2|.0301,-.4079,.0122,.92,-.3715,-.1253,.2802,.8466,-.4526,.274
 reverie_marshal=Root2|-.08,.1604,-.5532,-.9997,-.0007,-.024,-.0007,1,-.0005,.024,-.0005,-.9997
 reverie_phantom=Root2|-.0892,-.0314,-.5348,-.9983,.0381,-.0441,.0384,.9992,-.0053,.0439,-.007,-.999
 rgx_11z_pro_blade=Handle_Lower_01|.1381,.0635,-.0637,.3312,-.7578,.5622,.2895,.6487,.7038,-.898,-.0704,.4342
-rgx_11z_pro_firefly=Handle_R|.0404,-.185,.0528,-.0493,.8941,.4451,-.7873,.2394,-.5682,-.6146,-.3784,.6921
-rgx_karambit=Root2|.0641,-.0358,-.4723,.6493,-.455,.6095,.7593,.341,-.5543,.0443,.8226,.5669
+rgx_11z_pro_firefly=Handle_R|-.0062,-.3957,.0605,-.0493,.8941,.4451,-.7873,.2394,-.5682,-.6146,-.3784,.6921
+rgx_karambit=Root2|.2207,-.0891,-.8334,.6493,-.455,.6095,.7593,.341,-.5543,.0443,.8226,.5669
 rgx_stinger=Root2|-.0969,.1792,-.3628,-.9949,-.0011,-.1012,.0015,.9997,-.0254,.1012,-.0254,-.9945
 rgx_vandal_blue=Root2|-.1161,.2256,-.2754,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
 rgx_vandal_green=Root2|-.1161,.2256,-.2754,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
@@ -95250,7 +95256,7 @@ rogue_vandal=Root|-.072,.0056,-.3893,-.9993,.0343,-.012,.0343,.9994,-.0019,.012,
 sheriff=Mag_Holder|-.1073,-.0332,.0627,-.9965,-.0337,.0759,-.0411,.9943,-.0984,-.0721,-.1012,-.9922
 singularity_butterfly=handle_r_upper|-.0021,.0032,-.052,.0495,-.8938,-.4458,-.7873,.2397,-.5681,.6146,.3791,-.6918
 singularity_sheriff=Skeleton2|-.1143,.1795,-.1532,-.9974,-.053,.0483,-.0568,.995,-.082,-.0437,-.0846,-.9955
-smite_knife=v_weapon.knife|-.3645,.1525,.0172,.8609,.2128,.4621,-.2733,.9596,.0672,-.4291,-.1842,.8843
+smite_knife=v_weapon.knife|-.3252,.0379,.1091,.8609,.2128,.4621,-.2733,.9596,.0672,-.4291,-.1842,.8843
 sol_vandal=Root2|-.0779,-.0231,.0731,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
 solarstride_guardian=Root|-.084,.132,-.3063,-.9987,-.0199,-.0468,-.0195,.9998,-.0084,.047,-.0074,-.9989
 solarstride_knife=Crystal1|.0439,.1911,.8635,-.9274,-.2812,.2466,.2508,-.9567,-.148,.2775,-.0754,.9578
@@ -95262,15 +95268,15 @@ sylph_blessing_smg=Dummy001|-.3104,.1656,-.2786,-.9971,-.0005,-.0755,.0015,.9997
 tang_sword=weapon_bone|.2612,.6938,-.2272,1,0,-0,-0,1,0,0,-0,1
 turbo_shotgun=tag_weapon_right|-.1765,-.0362,.6654,-.9987,.0082,-.0506,.0081,1,.0022,.0506,.0018,-.9987
 vandal=Root2|-.0695,.1313,-.3216,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
-vct_2026_sigil=Root2|.09,.402,-.3062,-1,0,0,-0,-1,0,0,0,1
-velocity_karambit=Root2|-.0289,-.3617,.0027,.2623,-.9368,-.2316,.965,.2554,.0599,.0031,-.2392,.971
+vct_2026_sigil=Root2|.0636,.4737,-.3063,-1,0,0,-0,-1,0,0,0,1
+velocity_karambit=Root2|-.005,-.5162,.1403,.2623,-.9368,-.2316,.965,.2554,.0599,.0031,-.2392,.971
 venturi_knife=Root2|.0202,.2191,.1143,-.0493,.8941,.4451,-.7873,.2394,-.5682,-.6146,-.3784,.6921
-venturi_knife_xeno=Root2|-.0118,.2253,.1191,.215,.8633,.4565,-.748,.4461,-.4913,-.6279,-.2358,.7417
+venturi_knife_xeno=Root2|.0111,.136,.1595,.215,.8633,.4565,-.748,.4461,-.4913,-.6279,-.2358,.7417
 venturi_vandal=Root2|-.0719,.1541,-.3142,-.9988,.0342,-.0364,.0343,.9994,-.0019,.0363,-.0032,-.9993
 void_holy_sword=Dummy005|-.1642,.0365,-.1793,1,0,-0,-0,1,0,0,-0,1
 wasteland_sheriff=Root2|-.1275,.1959,-.2772,-.9965,-.0337,.0759,-.0411,.9943,-.0984,-.0721,-.1012,-.9922
-xenohunter_knife=Root|.0006,.1769,.1697,.215,.8633,.4565,-.748,.4461,-.4913,-.6279,-.2358,.7417
-yoru_s_stylish_butterfly_comb=Handle_R|-.0023,-.182,.0468,-.0493,.8941,.4451,-.7873,.2394,-.5682,-.6146,-.3784,.6921
+xenohunter_knife=Root|-.0212,.1346,.1611,.215,.8633,.4565,-.748,.4461,-.4913,-.6279,-.2358,.7417
+yoru_s_stylish_butterfly_comb=Handle_R|-.0464,-.4989,.0571,-.0493,.8941,.4451,-.7873,.2394,-.5682,-.6146,-.3784,.6921
 ]=]
 local BY, found = {}, 0
 
@@ -95721,7 +95727,7 @@ S.meta = nil
 if not pcall(load, S) then S.meta = old end
 end
 
-local TAG = "val19" 
+local TAG = "val24" 
 local function buildModel(S, root)
 local source = MD3.LYLookThrough(root, S.weapon)
 if not source then error("source model missing: " .. S.weapon) end
