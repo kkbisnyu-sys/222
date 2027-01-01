@@ -23061,7 +23061,7 @@ instance4.TextColor3 = Color3.fromRGB(v86[108], v86[108], 255)
 instance4.TextTransparency = v86[63]
 instance4.ZIndex = 7
 instance4.Parent = frame3
-if K.SkinTile then K.SkinTile(instance2, arg2.Name) end
+if K.SkinTile then K.SkinTile(instance2, arg2.Name, arg) end
 local instance5 = Instance.new(v86[128])
 instance5.BorderSizePixel = 0
 instance5.AnchorPoint = Vector2.new(0.5, 0)
@@ -23138,7 +23138,7 @@ end
 arg._menu:Tween(tbl18.Card, { BackgroundColor3 = tbl18.DefaultPreviewColor })
 end)
 v117.connectClick(arg3, textButton, function()
-if K.SkinLocked and K.SkinLocked(arg2.Name) then return end
+if K.SkinLocked and K.SkinLocked(arg2.Name, arg) then return end
 arg:Set(arg2.Name)
 end)
 return tbl18
@@ -52164,7 +52164,7 @@ if owners then
 for weapon, entry in arg2.ItemSelections do
 for _, layer in type(entry) == "table" and type(entry.Layers) == "table" and entry.Layers or {} do
 local chosen = type(layer.Selections) == "table" and layer.Selections.Skin
-if chosen and owners[chosen] and owners[chosen][1] ~= weapon then
+if chosen and (owners[chosen] and owners[chosen][1] ~= weapon or K.SkinMissing and K.SkinMissing(chosen)) then
 layer.Selections.Skin = nil
 end
 end
@@ -86436,7 +86436,7 @@ BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ScaleType = Enum.Scale
 Image = item.Image or "rbxassetid://89204837120267",
 }, preview)
 if K.PictureLater then K.PictureLater(image, item.Name) end
-if K.SkinTile then K.SkinTile(preview, item.Name) end
+if K.SkinTile then K.SkinTile(preview, item.Name, self) end
 local title = mk("TextLabel", {
 BackgroundTransparency = 1, Size = UDim2.new(1, -8, 0, 24), Position = UDim2.new(0, 4, 1, -27),
 Font = Enum.Font.GothamMedium, TextSize = 12, Text = tostring(item.Name),
@@ -86454,7 +86454,7 @@ HideImage = function() image.Visible = false end,
 })
 if not ok then log("skin preview failed: " .. tostring(err)) end
 end
-button.Activated:Connect(function() if K.SkinLocked and K.SkinLocked(item.Name) then return end self:Set(item.Name) end)
+button.Activated:Connect(function() if K.SkinLocked and K.SkinLocked(item.Name, self) then return end self:Set(item.Name) end)
 local filter = self._filter
 if filter ~= nil and not filter(item, entry.Key) then button.Visible = false end
 button.Parent = self._holder
@@ -95217,6 +95217,7 @@ paint(table.remove(line, i), true)
 end
 end
 end
+local picks = {} 
 local working = false
 local function work()
 if working then return end
@@ -95250,6 +95251,18 @@ last, lastBad = K.T("Skin ready:") .. " " .. shown(key), false
 say("Skin ready:", shown(key))
 end
 paint(key)
+if not why then
+for list, name in picks do
+if name == key then
+picks[list] = nil
+pcall(function() 
+for _, item in list.Items do
+if (type(item) == "table" and item.Name or item) == name then return list:Set(name) end
+end
+end)
+end
+end
+end
 end
 working = false
 end)
@@ -95288,14 +95301,20 @@ paint()
 work()
 end
 
-K.SkinLocked = function(name)
+K.SkinMissing = function(name)
 local S = BY[name]
-if not S or not net.packs[S.id] or net.here(S.id, S.id .. "/skin.json") then return false end
+return S ~= nil and net.packs[S.id] ~= nil and not net.here(S.id, S.id .. "/skin.json")
+end
+
+K.SkinLocked = function(name, list)
+if list then picks[list] = nil end 
+if not K.SkinMissing(name) then return false end
+if list then picks[list] = name end
 net.ask(name)
 return true
 end
 
-K.SkinTile = function(host, name)
+K.SkinTile = function(host, name, list)
 local S = BY[name]
 if not S or not missing(S) then return end
 local root = Instance.new("Frame")
@@ -95328,7 +95347,7 @@ why.BackgroundColor3, why.BackgroundTransparency, why.TextColor3 = Color3.fromRG
 why.TextSize, why.TextWrapped, why.TextTruncate, why.Visible = 10, true, Enum.TextTruncate.AtEnd, false
 rounded(why)
 why.Parent = root
-button.Activated:Connect(function() net.ask(name) end)
+button.Activated:Connect(function() if not K.SkinLocked(name, list) then net.ask(name) end end)
 local ui = { root = root, fill = fill, text = text, why = why }
 paintTile(ui, name)
 root.Parent = host
